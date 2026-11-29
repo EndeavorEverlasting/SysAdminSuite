@@ -30,3 +30,13 @@ Record which LED changed, how the dock connects to the PC, and which displays, U
 Use the [Bluetooth recovery guide](BLUETOOTH-PERIPHERAL-RECOVERY.md) for the existing profile and Inspect flows. Capture paired devices while they work. After the next event, preserve the dock receipt, run Inspect in the affected session, and choose only the existing recovery action justified by the exact endpoint, radio or service evidence. A paired, sleeping spare and a stopped Manual per-user service are insufficient evidence of failure. Test pointer movement and clicks or audio on the intended device before closing the incident. Keep a pre-repair receipt and take a second snapshot if a repair is performed.
 
 The capture does not reset devices, start or stop services, install firmware, schedule repairs or change network posture. Use Lenovo documentation for the identified dock type before considering a separately authorized firmware change.
+
+## Reproducing a flash across dock and directly attached displays
+
+In an operator-confirmed Windows incident with a ThinkPad Hybrid USB-C with USB-A Dock, Kernel-PnP event 1010 reported the SuperSpeed hub missing from the bus and counted nine devices removed. The hub returned roughly three seconds later. The Lenovo monitor's PnP parent chain ran through DisplayLink and that hub. The other monitor was attached directly to the Radeon GPU.
+
+A controlled restart of the identified hub reproduced the same visible flash on both screens. Both DisplayLink interfaces and the dock-connected monitor acquired new arrival times. The directly attached monitor retained its earlier arrival time. An AMD power-policy event occurred during both recoveries, so that event alone is insufficient evidence of a GPU reset. The commanded restart reproduced the visual symptom without logging the spontaneous hub surprise-removal signature.
+
+After recovery, the operator observed that the dock's white indicator remained dark while Windows reported both displays active. USB audio and Ethernet enumerated with problem code zero. Their end-to-end functions were untested. Record the physical indicator and functional checks separately, and match any later event 1010 to its device before counting another dock loss.
+
+This case establishes that interruption of the dock hub can produce the reported flash. The initiating cause remains open among dock power, the upstream connection, and an internal reset. Windows exposed hub revision `5603`. Lenovo documents multiple component combinations for this model, so identifying the installed firmware bundle requires a model-specific version check. [Lenovo firmware component history](https://download.lenovo.com/pccbbs/mobiles/fhybd1042_1.html)
