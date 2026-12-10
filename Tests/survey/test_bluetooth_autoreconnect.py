@@ -67,6 +67,18 @@ class SourceAdmission(unittest.TestCase):
         for schema in ("sas-bluetooth-bundle/v1", "sas-bluetooth-bundle/v2", "sas-bluetooth-bundle/v3"):
             self.assertIn(schema, self.runtime)
 
+    def test_powershell_module_not_truncated_or_splice_duplicated(self):
+        # Prevent faulty source replacement from splicing an entire file
+        # at PowerShell regex "$" followed by a quote.
+        import re
+        functions = re.findall(r"^function ([A-Za-z][A-Za-z0-9-]*)", self.module, re.MULTILINE)
+        self.assertEqual(len(functions), len(set(functions)), "duplicate module functions")
+        self.assertEqual(self.module.count("Export-ModuleMember"), 1)
+        self.assertIn(r"powershell\.exe$' -and", self.module)
+        self.assertIn("$Task.Principal.LogonType -eq 'Interactive')", self.module)
+        self.assertIn("function Invoke-SasBluetoothAutoTask", self.module)
+        self.assertNotIn("powershell\\.exe\n}", self.module)
+
     def test_non_deletion_archive_precedes_task_removal(self):
         self.assertIn("Export-ScheduledTask", self.module)
         self.assertIn("TASK_ARCHIVE_READBACK_FAILED_NO_REMOVAL", self.module)
