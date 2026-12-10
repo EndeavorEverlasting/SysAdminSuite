@@ -8,6 +8,23 @@
   },
   "validators": [
     {
+      "id": "sas-native-agent-mcp-contracts",
+      "category": "harness",
+      "platform": "python3",
+      "command": "python Tests/survey/test_sas_agent_tools_mcp.py",
+      "blocking": true,
+      "scope": [
+        "harness/mcp/sas_agent_tools_server.py",
+        "Tests/survey/test_sas_agent_tools_mcp.py",
+        "harness/api/sas_agent_tool_navigator.py",
+        "mcp/local/servers.json",
+        "harness/api/sas-harness-api.json",
+        "Tests/survey/test_local_harness_contracts.py",
+        ".github/workflows/sas-finding-continuity.yml"
+      ],
+      "proof": "Actual local stdio MCP JSON-RPC handshake, registered tool discovery, real bounded offline validator, hashed private finding receipt and replay block. No Windows host or privileged effect certified."
+    },
+    {
       "id": "sas-agent-tool-navigator-contracts",
       "category": "harness",
       "platform": "python3",
