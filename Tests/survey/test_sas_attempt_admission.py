@@ -151,6 +151,7 @@ class AttemptAdmissionTests(unittest.TestCase):
         self.assertIn("sas_attempt_admission.py", (ROOT / "AGENTS.md").read_text())
         self.assertIn("sas_attempt_admission.py", (ROOT / "CODEBASE_MAP.md").read_text())
         self.assertIn("sas_attempt_admission.py", (ROOT / "harness/workflows/fresh-agent-intake.yaml").read_text())
+        self.assertIn("sas_attempt_admission.py", (ROOT / "harness/workflows/operational-harness-maintenance.yaml").read_text())
         self.assertIn("sas_finding_ingest.py", (ROOT / "docs/plans/repository-wide-incident-continuity-20261209.plan.md").read_text())
 
 
