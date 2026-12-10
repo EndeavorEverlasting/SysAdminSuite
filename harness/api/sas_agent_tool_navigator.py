@@ -48,6 +48,8 @@ LOCAL_MCP_TOOLS = {
     "sas-agent-tool-benchmark": "sas_tools_benchmark",
     "sas-agent-local-readiness": "sas_local_readiness",
 }
+# Host-bound MCP tools remain separate from safe offline validators.
+HOST_MCP_TOOLS = {"sas-host-inspect": "sas_host_inspect"}
 
 
 class NavigatorError(Exception):
@@ -114,6 +116,7 @@ def _descriptor(cmd: dict, outcomes: dict) -> dict:
                      if c.get("command_id") == tool_id), None)
     executable = tool_id in SAFE_EXECUTORS
     mcp_local = tool_id in LOCAL_MCP_TOOLS
+    mcp_host = tool_id in HOST_MCP_TOOLS
     return {
         "tool_id": tool_id,
         "command_id": tool_id,
@@ -124,8 +127,9 @@ def _descriptor(cmd: dict, outcomes: dict) -> dict:
         "artifact_id": artifact,
         "capability": ("EXECUTABLE_OFFLINE" if executable else
                        "EXECUTABLE_LOCAL_MCP_READ_ONLY" if mcp_local else
+                       "WINDOWS_READ_ONLY_HOST_ADMISSION_REQUIRED" if mcp_host else
                        "DELEGATE_TO_EXISTING_WORKFLOW"),
-        "mcp_tool": LOCAL_MCP_TOOLS.get(tool_id),
+        "mcp_tool": LOCAL_MCP_TOOLS.get(tool_id) or HOST_MCP_TOOLS.get(tool_id),
         "requires_host_admission": not (executable or mcp_local),
     }
 
@@ -149,6 +153,14 @@ def discover(domain: str, query: str | None = None) -> dict:
                            "capability": "HOST_WORKFLOW_ONLY", "effect_class": "LOCAL_READ_ONLY",
                            "approval_required": False, "proof": "LOCAL_API_OBSERVATION_NOT_AUDIO",
                            "host_runtime_proved": False})
+        native.append({"tool_id": "bluetooth.host_inspect",
+                       "registered_command": "sas_host_inspect domain=bluetooth expected_source_head=<EXACT_HEAD>",
+                       "mcp_tool": "sas_host_inspect",
+                       "capability": "WINDOWS_READ_ONLY_HOST_ADMISSION_REQUIRED",
+                       "effect_class": "LOCAL_READ_ONLY", "approval_required": False,
+                       "requires_host_admission": True,
+                       "proof": "PRIVATE_LOCAL_WINDOWS_OBSERVATION_NOT_AUDIO",
+                       "host_runtime_proved": False})
         return {"schema_version": SCHEMA, "domain": domain, "route": "field-workflow",
                 "tools": native,
                 "next_gate": "HOST_ADMISSION_AND_PRIOR_ATTEMPT_REPLAY_CHECK",
@@ -164,7 +176,8 @@ def discover(domain: str, query: str | None = None) -> dict:
             if len(hits) > 1 and hits[0]["priority"] == hits[1]["priority"] and hits[0]["target"] != hits[1]["target"]:
                 raise NavigatorError("AMBIGUOUS_ROUTE")
             selected = hits[0]["target"]
-    valid_domains = ("all", "harness", "evidence", "android", "printer", "dock", "cc-reader", "cybernet", "deployment")
+    valid_domains = ("all", "harness", "evidence", "android", "printer", "dock", "cc-reader", "cybernet", "deployment",
+                     "windows-services", "intel-drivers")
     if domain not in valid_domains:
         raise NavigatorError("UNRECOGNIZED_DOMAIN")
     eligible = [v for v in commands.values() if domain == "all" or
