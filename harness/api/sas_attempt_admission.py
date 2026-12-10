@@ -103,6 +103,7 @@ def decide(request, events):
     q = _request(request)
     attempts = []
     changes = {}
+    incident_seen = False
     for event in events:
         measurements = event["finding"].get("measurements", {})
         att = measurements.get("attempt_v1")
@@ -111,16 +112,20 @@ def decide(request, events):
                 raise EvidenceError("INVALID_ATTEMPT")
             if att["schema_version"] != ATTEMPT_SCHEMA or not _id(att["incident_id"]) or not _id(att["action_id"]) or not _hash(att["preconditions_sha256"]) or att["outcome"] not in ALLOWED_OUTCOMES:
                 raise EvidenceError("INVALID_ATTEMPT")
-            if att["incident_id"] == q["incident_id"] and att["action_id"] == q["action_id"]:
-                attempts.append((event["_time"], att))
+            if att["incident_id"] == q["incident_id"]:
+                incident_seen = True
+                if att["action_id"] == q["action_id"]:
+                    attempts.append((event["_time"], att))
         change = measurements.get("precondition_v1")
         if change is not None:
             if not isinstance(change, dict) or set(change) != {"schema_version", "incident_id", "preconditions_sha256"}:
                 raise EvidenceError("INVALID_PRECONDITION")
             if change["schema_version"] != STATE_SCHEMA or not _id(change["incident_id"]) or not _hash(change["preconditions_sha256"]):
                 raise EvidenceError("INVALID_PRECONDITION")
-            if change["incident_id"] == q["incident_id"] and event.get("proof_level") in PROVEN:
-                changes[event["event_id"]] = (event["_time"], change["preconditions_sha256"])
+            if change["incident_id"] == q["incident_id"]:
+                incident_seen = True
+                if event.get("proof_level") in PROVEN:
+                    changes[event["event_id"]] = (event["_time"], change["preconditions_sha256"])
     attempts.sort(key=lambda pair: pair[0])
     same = [a for _, a in attempts if a["preconditions_sha256"] == q["preconditions_sha256"]]
     if any(a["outcome"] == "REJECTED" for _, a in attempts):
@@ -138,7 +143,7 @@ def decide(request, events):
         event_time, state_hash = changes[ref]
         if state_hash != q["preconditions_sha256"] or event_time <= attempts[-1][0]:
             return "CHANGED_PRECONDITION_UNPROVEN"
-    elif not events and q["history_policy"] == "REQUIRE_PRIOR_EVIDENCE":
+    elif not incident_seen and q["history_policy"] == "REQUIRE_PRIOR_EVIDENCE":
         return "HISTORY_UNAVAILABLE"
     if q["effect"] == "MUTATION":
         return "REQUIRES_OPERATOR_APPROVAL"
