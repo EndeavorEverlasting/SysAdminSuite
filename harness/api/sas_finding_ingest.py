@@ -198,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
             raise AdmissionError("event size exceeds limit")
         event = json.loads(raw)
         result = ingest(event, _root(args.output_root))
-    except (AdmissionError, OSError, ValueError, UnicodeError) as exc:
+    except (AdmissionError, OSError, ValueError, UnicodeError, RecursionError) as exc:
         # Do not echo raw input, private data or file paths in errors.
         label = "CONFLICT" if "CONFLICT" in str(exc) else "EVENT_BUSY" if "EVENT_BUSY" in str(exc) else "ADMISSION_REJECTED"
         print(json.dumps({"admission_state": label, "external_push_performed": False}))
