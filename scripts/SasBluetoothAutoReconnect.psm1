@@ -25,14 +25,24 @@ function Get-SasBluetoothAutoTask {
 function Test-SasBluetoothAutoTaskOwnership($Task, [string]$ScriptPath) {
     if ($null -eq $Task) { return $false }
     $actions = @($Task.Actions)
+    if ($actions.Count -ne 1) { return $false }
     $identity = [Security.Principal.WindowsIdentity]::GetCurrent()
-    # ScheduledTasks providers may read back either the SID or NTAccount.
     $taskUser = [string]$Task.Principal.UserId
+    # Provider readback may normalize the identity to SID or NTAccount.
     $userMatches = ($taskUser -eq $identity.User.Value -or $taskUser -eq $identity.Name)
-    return ($actions.Count -eq 1 -and $actions[0].Execute -match '(?i)powershell\.exe$' -and
-        $actions[0].Arguments -like ('*-File "' + $ScriptPath + '" auto-watch*') -and
-        $userMatches -and [string]$Task.Principal.RunLevel -eq 'Limited' -and
-        [string]$Task.Principal.LogonType -eq 'Interactive')
+    if (-not $userMatches -or [string]$Task.Principal.RunLevel -ne 'Limited' -or
+        [string]$Task.Principal.LogonType -ne 'Interactive') { return $false }
+    $expectedExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    if (-not [string]::Equals([IO.Path]::GetFullPath([string]$actions[0].Execute),
+                              [IO.Path]::GetFullPath($expectedExe),
+                              [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $prefix = '-NoLogo -NoProfile -Mta -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $ScriptPath + '" auto-watch -IntervalSeconds '
+    $actual = [string]$actions[0].Arguments
+    if (-not $actual.StartsWith($prefix, [StringComparison]::OrdinalIgnoreCase)) { return $false }
+    $interval = $actual.Substring($prefix.Length)
+    if ($interval -notmatch '^[0-9]{2,4}$') { return $false }
+    $seconds = [int]$interval
+    return ($seconds -ge 10 -and $seconds -le 3600)
 }
 
 function Invoke-SasBluetoothAutoTask([string]$Mode, [string]$ScriptPath, [int]$IntervalSeconds, [string]$ProfilePath) {
@@ -258,4 +268,4 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
         Start-Sleep -Seconds $IntervalSeconds
     } while ($true)
 }
-Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition
+Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition,Test-SasBluetoothAutoTaskOwnership
