@@ -110,6 +110,8 @@ def decide(snapshot: Mapping) -> dict:
     if s["pairing_saved"] == "UNKNOWN":
         return result("INSPECT_ASSOCIATION", "PAIRED_STATE_UNOBSERVED")
     if s["pairing_saved"] == "YES":
+        if s["transport_connected"] == "UNKNOWN":
+            return result("INSPECT_TRANSPORT", "TRANSPORT_STATE_MUST_BE_OBSERVED_BEFORE_ANY_REMOVAL", path="CONNECTION_RECOVERY")
         if s["transport_connected"] == "YES":
             if s["audio_endpoint"] != "YES":
                 return result("TRACE_AUDIO_ENDPOINT", "CONNECTED_BUT_AUDIO_ENDPOINT_UNPROVEN", path="CONNECTION_RECOVERY")
