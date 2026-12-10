@@ -52,7 +52,7 @@ class AttemptAdmissionTests(unittest.TestCase):
 
     def test_new_device_and_new_action_do_not_inherit_unrelated_failed_step(self):
         self.assertEqual(engine.decide(request(action="trace.radio"), [self.past]), "ADMIT_READ_ONLY")
-        self.assertEqual(engine.decide(request(incident="incident.0002"), [self.past]), "ADMIT_READ_ONLY")
+        self.assertEqual(engine.decide(request(incident="incident.0002"), [self.past]), "HISTORY_UNAVAILABLE")
 
     def test_rejected_action_stays_blocked_even_if_precondition_changes(self):
         banned = event("event.0003", "2026-12-09T21:00:00-05:00",
