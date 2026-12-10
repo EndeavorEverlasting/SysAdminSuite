@@ -17,6 +17,26 @@
   ],
   "operations": [
     {
+      "id": "agent_tools.verify",
+      "summary": "Independently read existing private tool event and digest receipt, verify output hash and local source binding; no raw private evidence returned.",
+      "mode": "local_read",
+      "network_activity": false,
+      "target_mutation": false,
+      "inputs": [
+        "opaque_private_invocation_event_id",
+        "optional_private_findings_root"
+      ],
+      "outputs": [
+        "invocation_verification_status.json"
+      ],
+      "guardrails": [
+        "No_raw_logs_returned",
+        "Local_hash_not_remote_attestation",
+        "Caller_identity_not_attributed",
+        "No_live_device_proof"
+      ]
+    },
+    {
       "id": "agent_tools.discover",
       "summary": "Enumerate registered SAS tools and exact capability/host proof levels through the on-demand local MCP navigator.",
       "mode": "local_read",
