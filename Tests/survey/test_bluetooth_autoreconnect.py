@@ -67,6 +67,12 @@ class SourceAdmission(unittest.TestCase):
         for schema in ("sas-bluetooth-bundle/v1", "sas-bluetooth-bundle/v2", "sas-bluetooth-bundle/v3"):
             self.assertIn(schema, self.runtime)
 
+    def test_non_deletion_archive_precedes_task_removal(self):
+        self.assertIn("Export-ScheduledTask", self.module)
+        self.assertIn("TASK_ARCHIVE_READBACK_FAILED_NO_REMOVAL", self.module)
+        self.assertIn("Unregister-ScheduledTask", self.module)
+        self.assertLess(self.module.index("Export-ScheduledTask"), self.module.index("Unregister-ScheduledTask"))
+
     def test_no_implicit_task_install_or_hidden_driver_mutation(self):
         self.assertIn("if ($Command -in 'auto-install','auto-remove','auto-status')", self.module)
         self.assertIn("DriverReset=$false", self.module)
