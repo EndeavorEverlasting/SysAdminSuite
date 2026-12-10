@@ -8,6 +8,28 @@
   },
   "artifacts": [
     {
+      "id": "sas-windows-native-cert-private-candidate",
+      "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/Findings/atlas-candidates/<opaque>.private.json and <opaque>.candidate.json",
+      "generator": "harness/api/sas_windows_local_cert.py (one-shot, original local Findings owner)",
+      "format": "private JSON and sanitized candidate JSON",
+      "tracked": false,
+      "contains_live_data": true,
+      "parser_facing": true,
+      "consumption": "Local autonomous agent validates original private events and forwards reviewed sanitized candidates to issue #590; never auto-publish raw host identifiers",
+      "purpose": "Native Windows MCP service/Intel/Bluetooth read-only proof with exact source pin and private hashes; not a physical speaker acceptance, remote identity verification or driver repair."
+    },
+    {
+      "id": "sas-feature-atlas-projected-view",
+      "path": "console JSON from python -m harness.api.sas_feature_atlas",
+      "generator": "harness/api/sas_feature_atlas.py",
+      "format": "json",
+      "tracked": false,
+      "contains_live_data": false,
+      "parser_facing": true,
+      "consumption": "Read-only per-platform and source evidence table; untrusted observations never auto-qualify",
+      "purpose": "Evidence-safe feature-to-issue mapping with known/unknown denominators and independent source/native states."
+    },
+    {
       "id": "sas-host-inspection-private-evidence",
       "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/Findings/private/<tool-invoke-ID>.json plus tool-output/<tool-invoke-ID>.bin",
       "generator": "sas_host_inspect MCP / harness.api.sas_host_adapter",

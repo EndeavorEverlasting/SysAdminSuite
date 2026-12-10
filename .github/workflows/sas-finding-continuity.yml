@@ -10,6 +10,12 @@ on:
       - 'harness/api/sas_host_adapter.py'
       - 'scripts/Get-SasHostEvidence.ps1'
       - 'Tests/survey/test_sas_host_adapter.py'
+      - 'harness/api/sas_feature_atlas.py'
+      - 'harness/api/sas-feature-atlas.v1.json'
+      - 'harness/api/sas_windows_local_cert.py'
+      - 'Tests/survey/test_sas_feature_atlas.py'
+      - 'Tests/survey/test_sas_windows_local_cert.py'
+      - 'docs/FEATURE-ATLAS.md'
       - 'Tests/survey/test_sas_windows_host_live.py'
       - 'Tests/survey/test_sas_agent_tool_eval.py'
       - 'docs/plans/eighth-gear-local-agent-tools-20261209.plan.md'
@@ -58,7 +64,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m py_compile harness/api/sas_finding_ingest.py harness/api/sas_attempt_admission.py harness/api/sas_agent_tool_navigator.py harness/mcp/sas_agent_tools_server.py harness/api/sas_agent_tool_eval.py harness/api/sas_host_adapter.py
+      - run: python -m py_compile harness/api/sas_finding_ingest.py harness/api/sas_attempt_admission.py harness/api/sas_agent_tool_navigator.py harness/mcp/sas_agent_tools_server.py harness/api/sas_agent_tool_eval.py harness/api/sas_host_adapter.py harness/api/sas_feature_atlas.py harness/api/sas_windows_local_cert.py
       - run: python Tests/survey/test_sas_finding_ingest.py
       - run: python Tests/survey/test_sas_attempt_admission.py
       - run: python Tests/survey/test_sas_agent_tool_navigator.py
@@ -66,6 +72,9 @@ jobs:
       - run: python Tests/survey/test_sas_agent_tools_mcp.py
       - run: python Tests/survey/test_sas_agent_tool_eval.py
       - run: python Tests/survey/test_sas_host_adapter.py
+      - run: python Tests/survey/test_sas_feature_atlas.py
+      - run: python Tests/survey/test_sas_windows_local_cert.py
+      - run: python -m harness.api.sas_feature_atlas
       - run: python -m harness.api.sas_agent_tool_eval benchmark --iterations 20
       - run: python -m harness.api.sas_agent_tool_eval readiness
 
@@ -120,3 +129,14 @@ jobs:
       - name: Live Windows native MCP transport, private receipt and source readback (runner only)
         shell: powershell
         run: python Tests/survey/test_sas_windows_host_live.py
+      - name: One-command native Windows local agent certification via existing MCP
+        shell: powershell
+        env:
+          EXACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          python -m harness.api.sas_windows_local_cert --expected-head $env:EXACT_HEAD --domains windows-services,intel-drivers --samples 1
+      - name: Native Windows Feature Atlas unit and source contracts
+        shell: powershell
+        run: |
+          python Tests/survey/test_sas_feature_atlas.py
+          python Tests/survey/test_sas_windows_local_cert.py

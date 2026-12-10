@@ -8,6 +8,37 @@
   },
   "validators": [
     {
+      "id": "sas-feature-atlas-contracts",
+      "category": "harness",
+      "platform": "python3",
+      "command": "python Tests/survey/test_sas_feature_atlas.py",
+      "blocking": true,
+      "scope": [
+        "harness/api/sas_feature_atlas.py",
+        "harness/api/sas-feature-atlas.v1.json",
+        "Tests/survey/test_sas_feature_atlas.py",
+        "docs/FEATURE-ATLAS.md",
+        ".github/workflows/sas-finding-continuity.yml"
+      ],
+      "proof": "Offline actual pure Python Atlas schema/issue/platform test, strict qualification privacy and negative cases; not a trusted original provider or local Windows host run."
+    },
+    {
+      "id": "sas-windows-local-cert-contracts",
+      "category": "harness",
+      "platform": "python3+windows",
+      "command": "python Tests/survey/test_sas_windows_local_cert.py",
+      "blocking": true,
+      "scope": [
+        "harness/api/sas_windows_local_cert.py",
+        "Tests/survey/test_sas_windows_local_cert.py",
+        "harness/api/sas_host_adapter.py",
+        "harness/mcp/sas_agent_tools_server.py",
+        "harness/api/sas_feature_atlas.py",
+        ".github/workflows/sas-finding-continuity.yml"
+      ],
+      "proof": "Actual Python source and negative mocked MCP lifecycle; Windows GitHub runner independently performs real on-demand host read-only source-pinned receipt lifecycle, not physical operator PC."
+    },
+    {
       "id": "sas-host-adapter-contracts",
       "category": "harness",
       "platform": "python3",

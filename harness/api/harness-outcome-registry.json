@@ -11,6 +11,30 @@
   },
   "contracts": [
     {
+      "command_id": "sas-local-windows-cert",
+      "success_outcome": "artifact_created",
+      "success_artifact_id": "sas-windows-native-cert-private-candidate",
+      "terminal_goals": [
+        "native-cert",
+        "host-inspection",
+        "artifact"
+      ],
+      "continuations": [],
+      "failure_outcome": "blocked_with_actionable_gate"
+    },
+    {
+      "command_id": "sas-feature-atlas-project",
+      "success_outcome": "artifact_created",
+      "success_artifact_id": "sas-feature-atlas-projected-view",
+      "terminal_goals": [
+        "feature-atlas",
+        "capability-map",
+        "artifact"
+      ],
+      "continuations": [],
+      "failure_outcome": "blocked_with_actionable_gate"
+    },
+    {
       "command_id": "sas-host-inspect",
       "success_outcome": "artifact_created",
       "success_artifact_id": "sas-host-inspection-private-evidence",

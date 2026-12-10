@@ -26,6 +26,12 @@ Use this map to load only the files needed for a task.
 - `Report-KronosClocks.cmd` → `GetInfo/Open-KronosClockBatch.ps1` (checkout and network admission) → `GetInfo/Start-KronosClockBatch.ps1` → `GetInfo/Get-KronosClockInfo.ps1` is the technician batch path. `GetInfo/KronosClockBatch.psm1` owns exact evidence reconciliation and bounded read-only network checks.
 - [Kronos clock batch field guide](docs/field/KRONOS-CLOCK-BATCH.md) defines inputs, report states and private output locations. The collector also supports the existing probe and saved-inventory modes.
 
+## SysAdminSuite native Feature Atlas and one-command local Windows agent certification
+
+- Source and platform truth: `harness/api/sas-feature-atlas.v1.json`, `harness/api/sas_feature_atlas.py`, `docs/FEATURE-ATLAS.md` (#590). Exact issue ownership, source candidate vs provider merge readback, ChatGPT Linux vs hosted Windows vs operator Windows, unverified vs qualified evidence, physical/audio acceptance and honest denominators are separate.
+- Runnable local agent entry: `python -m harness.api.sas_windows_local_cert --expected-head <GITHUB_VERIFIED_SHA> --domains bluetooth,windows-services,intel-drivers --samples 1`. This invokes existing MCP stdio discovery, fixed read-only host inspector and independent private receipt verification, keeps raw results under existing private Findings, and writes sanitized UNVERIFIED Atlas candidates. No automatic repo publication, repair, pairing/reset, service/driver policy or privileged mutation. Local Windows host identity is not inferred from a bare environment variable.
+- Tests: `python Tests/survey/test_sas_feature_atlas.py`, `python Tests/survey/test_sas_windows_local_cert.py` and Windows GitHub Actions native MCP execution + exact-head. Each source/host/merge proof dimension remains separately certificated.
+
 ## Windows Services, Intel driver and Bluetooth source-pinned local inspections
 
 - `sas_host_inspect` is an actual registered on-demand MCP entry in the **existing** `harness/mcp/sas_agent_tools_server.py`. It delegates only to `harness/api/sas_host_adapter.py` and `scripts/Get-SasHostEvidence.ps1`; domain is exactly `bluetooth`, `windows-services`, or `intel-drivers`. Bluetooth preserves the saved paired/disconnected distinction using existing `SasBluetooth.cmd capabilities/list`, never the Add Device dialog. Windows Services reads local `Win32_Service`; Intel reads `Win32_PnPSignedDriver`. No installation, service start/stop, reset, pairing, driver or power-policy changes.

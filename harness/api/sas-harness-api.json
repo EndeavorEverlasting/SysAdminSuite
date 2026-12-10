@@ -17,6 +17,52 @@
   ],
   "operations": [
     {
+      "id": "agent_tools.certify_windows_readonly",
+      "summary": "One-command on-demand native local Windows read-only MCP diagnosis of Bluetooth, Windows Services and Intel drivers with exact source pin/private Findings and sanitized Atlas contribution candidate.",
+      "mode": "local_read",
+      "network_activity": false,
+      "target_mutation": false,
+      "inputs": [
+        "original_provider_verified_head",
+        "approved_local_clean_windows_checkout",
+        "domain_selector",
+        "bounded_sample_count"
+      ],
+      "outputs": [
+        "private_invocation_receipts",
+        "sanitized_atlas_candidate_not_qualified"
+      ],
+      "guardrails": [
+        "No_service_driver_pairing_power_mutation",
+        "Do_not_publish_raw_host_evidence",
+        "Actor_identity_not_verified_by_tool",
+        "Original_findings_owner_only",
+        "No_platform_quorum",
+        "No_autonomous_background_daemon"
+      ]
+    },
+    {
+      "id": "feature_atlas.project",
+      "summary": "Safely project issue-linked cross-platform source and native qualification with known-applicable and unknown denominators; original GitHub/host adapter separately supplies authenticated evidence.",
+      "mode": "local_read",
+      "network_activity": false,
+      "target_mutation": false,
+      "inputs": [
+        "harness/api/sas-feature-atlas.v1.json",
+        "optional_sanitized_observation_candidates"
+      ],
+      "outputs": [
+        "sanitized_feature_atlas_view"
+      ],
+      "guardrails": [
+        "No_auto_trust_switch",
+        "No_raw_host_identifiers",
+        "No_unverified_live_or_merged_claim",
+        "No_false_full_coverage",
+        "Verified_source_and_native_platform_independent"
+      ]
+    },
+    {
       "id": "agent_tools.inspect_host",
       "summary": "Local Windows read-only Bluetooth, Services and Intel driver metadata via exact fixed adapter with source HEAD and existing private findings.",
       "mode": "local_read",
