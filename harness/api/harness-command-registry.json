@@ -5,7 +5,7 @@
     {
       "id": "sas-agent-tool-eval",
       "kind": "run",
-      "command": "python harness/api/sas_agent_tool_eval.py evaluate",
+      "command": "python -m harness.api.sas_agent_tool_eval evaluate",
       "source_of_truth": "harness/api/sas_agent_tool_eval.py",
       "mutation": "repository_read_only",
       "network": false,
@@ -14,7 +14,7 @@
     {
       "id": "sas-agent-tool-benchmark",
       "kind": "run",
-      "command": "python harness/api/sas_agent_tool_eval.py benchmark --iterations 10",
+      "command": "python -m harness.api.sas_agent_tool_eval benchmark --iterations 10",
       "source_of_truth": "harness/api/sas_agent_tool_eval.py",
       "mutation": "repository_read_only",
       "network": false,
@@ -23,7 +23,7 @@
     {
       "id": "sas-agent-local-readiness",
       "kind": "run",
-      "command": "python harness/api/sas_agent_tool_eval.py readiness",
+      "command": "python -m harness.api.sas_agent_tool_eval readiness",
       "source_of_truth": "harness/api/sas_agent_tool_eval.py",
       "mutation": "repository_read_only",
       "network": false,
