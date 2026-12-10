@@ -161,6 +161,22 @@ class SasMcpTests(unittest.TestCase):
         self.assertEqual(json.loads(cp.stdout)["error"]["code"], -32700)
         self.assertNotIn("Traceback", cp.stdout)
 
+    def test_repo_scoped_mcp_configs_offer_tools_without_mutating_user_settings(self):
+        expected = ["-m", MODULE]
+        for path in (".mcp.json", ".cursor/mcp.json"):
+            with self.subTest(path=path):
+                config = json.loads((ROOT / path).read_text(encoding="utf-8"))
+                self.assertEqual(set(config["mcpServers"]), {"sysadminsuite-local-tools"})
+                server = config["mcpServers"]["sysadminsuite-local-tools"]
+                self.assertEqual(server["command"], "python")
+                self.assertEqual(server["args"], expected)
+                self.assertFalse(any(k in server for k in ("env", "url", "headers", "token")))
+        codex = (ROOT / ".codex/config.toml").read_text(encoding="utf-8")
+        self.assertIn("[mcp_servers.sysadminsuite-local-tools]", codex)
+        self.assertIn('command = "python"', codex)
+        self.assertIn('args = ["-m", "harness.mcp.sas_agent_tools_server"]', codex)
+        self.assertNotIn("api_key", codex.lower())
+
     def test_registry_and_canonical_routing_are_wired(self):
         catalog = json.loads((ROOT / "mcp/local/servers.json").read_text())
         entry = next(item for item in catalog["servers"] if item["id"] == "sas-agent-tool-navigator")
