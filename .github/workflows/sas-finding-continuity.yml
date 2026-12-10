@@ -139,4 +139,6 @@ jobs:
         shell: powershell
         run: |
           python Tests/survey/test_sas_feature_atlas.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python Tests/survey/test_sas_windows_local_cert.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
