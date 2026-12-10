@@ -1,0 +1,54 @@
+name: Bluetooth Full Classic Recovery Source Certification
+on:
+  pull_request:
+    paths:
+      - 'SasBluetooth.cmd'
+      - 'scripts/SasBluetoothPairing.cs'
+      - 'scripts/Invoke-SasBluetoothFullLifecycleCert.ps1'
+      - 'scripts/SasBluetoothRuntime.psm1'
+      - 'harness/api/sas_bluetooth_full_cycle_cert.py'
+      - 'Tests/survey/test_bluetooth_full_cycle_cert.py'
+      - '.github/workflows/bluetooth-full-cycle-cert.yml'
+  workflow_dispatch:
+jobs:
+  native-source-only:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    permissions:
+      contents: read
+    steps:
+      - name: Exact checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Python receipt and source guards
+        shell: pwsh
+        run: |
+          python -m unittest discover -s Tests/survey -p test_bluetooth_full_cycle_cert.py -v
+      - name: PowerShell 5.1 syntax parse without executing host mutations
+        shell: powershell
+        run: |
+          $p = 'scripts/Invoke-SasBluetoothFullLifecycleCert.ps1'
+          $tokens = $null
+          $errors = $null
+          $null = [System.Management.Automation.Language.Parser]::ParseFile(
+            (Resolve-Path $p).Path, [ref]$tokens, [ref]$errors)
+          if ($errors.Count -gt 0) {
+            $errors | ForEach-Object { Write-Error $_.Message }
+            exit 1
+          }
+      - name: Compile exact native helper (no devices accessed)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Import-Module .\scripts\SasBluetoothRuntime.psm1 -Force
+          $out = Join-Path $env:RUNNER_TEMP 'SasBluetoothPairing.dll'
+          $sha = New-SasBluetoothHelper $out
+          if (-not (Test-Path -LiteralPath $out) -or -not $sha) {
+            throw 'NATIVE_WINRT_HELPER_COMPILE_NOT_PROVED'
+          }
+          Write-Output ('NATIVE_HELPER_SHA256=' + $sha)
+      - name: Proof ceiling
+        shell: pwsh
+        run: |
+          "SOURCE_TESTED_ONLY: Windows runner is not operator host; no Bluetooth unpair, cache deletion, speaker discovery, pairing or audible proof." | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append
