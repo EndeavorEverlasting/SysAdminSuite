@@ -89,5 +89,32 @@
     "INSTALL_UNVERIFIED_DRIVER",
     "EXPOSE_RAW_DEVICE_IDS",
     "CLAIM_FUNCTIONAL_PROOF_WITHOUT_MOVEMENT_AND_CLICKS"
-  ]
+  ],
+  "decision_gate": {
+    "schema": "sas.bluetooth-recovery-decision/v1",
+    "owner_issue": 581,
+    "consumer": "harness/api/sas_bluetooth_recovery_decision.py",
+    "invocation": "python harness/api/sas_bluetooth_recovery_decision.py < local-private-snapshot.json",
+    "source": "LOCAL_PRIVATE_TYPED_OBSERVATION",
+    "paths": [
+      "CONNECTION_RECOVERY",
+      "PAIRING_RECOVERY"
+    ],
+    "code_first_before_model": true,
+    "effect_authority": "NONE",
+    "host_operations": "EXISTING_SAS_BLUETOOTH_TOOLS_ONLY",
+    "removal": "EXPLICIT_EXACT_TARGET_APPROVAL_AND_FAULT_EVIDENCE_REQUIRED",
+    "evidence": [
+      "TARGET_IDENTITY_MATCH",
+      "WINDOWS_DISCOVERY",
+      "ASSOCIATION",
+      "TRANSPORT",
+      "AUDIO_ENDPOINT",
+      "AUDIBLE_PLAYBACK",
+      "WORKING_INPUT_PRESERVED"
+    ],
+    "strangle_owner": "MoonWake#1062",
+    "unknown_effect": "RECONCILE_BEFORE_RETRY",
+    "certification": "SOURCE_TESTS_DISTINCT_FROM_WINDOWS_DEVICE_AND_AUDIO"
+  }
 }
