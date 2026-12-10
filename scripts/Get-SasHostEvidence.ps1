@@ -7,6 +7,10 @@ param(
 )
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
+# Child-process stdout must be UTF-8 for JSON/Unicode driver and service names.
+# This is process-local; it does not change a user or machine setting.
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+$OutputEncoding = [Console]::OutputEncoding
 
 try {
     $records = @()
