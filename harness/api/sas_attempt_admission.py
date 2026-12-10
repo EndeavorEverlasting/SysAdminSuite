@@ -106,7 +106,7 @@ def _events(root):
             receipt = json.loads(receipt_path.read_bytes())
             if not isinstance(receipt, dict) or receipt.get("event_sha256") != hashlib.sha256(raw_bytes).hexdigest() or receipt.get("private_evidence_state") != "PERSISTED_LOCAL":
                 raise EvidenceError("UNTRUSTED_EVENT_RECEIPT")
-        except (ValueError, UnicodeError, OSError) as exc:
+        except (ValueError, UnicodeError, OSError, RecursionError) as exc:
             raise EvidenceError("UNREADABLE_EVENT_FILE") from exc
         if not isinstance(event, dict) or event.get("schema_version") != "sas-finding-event/v1" or event.get("event_type") != "FINDING_RECORDED":
             raise EvidenceError("UNEXPECTED_EVENT_SCHEMA")
