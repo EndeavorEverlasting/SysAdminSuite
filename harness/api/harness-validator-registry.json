@@ -17,6 +17,7 @@
         "harness/api/sas_attempt_admission.py",
         "Tests/survey/test_sas_attempt_admission.py",
         "harness/workflows/fresh-agent-intake.yaml",
+        "harness/workflows/operational-harness-maintenance.yaml",
         "docs/SAS_FINDING_CONTINUITY.md",
         "docs/plans/repository-wide-incident-continuity-20261209.plan.md",
         "AGENTS.md",
