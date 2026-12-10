@@ -330,7 +330,7 @@ def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None
         "execution_result": result, "exit_code": return_code,
         "replay_admission_state": admission_state,
         "stdout_sha256": _sha(stdout), "stderr_sha256": _sha(stderr),
-        "combined_output_sha256": _sha(stdout + b"\\n--- stderr ---\\n" + stderr),
+        "combined_output_sha256": _sha(stdout + b"\n--- stderr ---\n" + stderr),
         "output_truncated": len(stdout) == MAX_TOOL_OUTPUT or len(stderr) == MAX_TOOL_OUTPUT,
         "physical_target_observed": False, "live_device_proof": False,
     }
