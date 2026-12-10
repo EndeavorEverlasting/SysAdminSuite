@@ -126,12 +126,12 @@ class SasMcpTests(unittest.TestCase):
                 "finding": {"summary": "Synthetic exhausted action", "measurements": {
                     "attempt_v1": {"schema_version": "sas-attempt-evidence/v1",
                                    "incident_id": "incident.0001",
-                                   "action_id": "validator.repeat",
+                                   "action_id": "tool.harness-outcome-validate",
                                    "preconditions_sha256": "a" * 64,
                                    "outcome": "EXHAUSTED"}}}}
             ingest.ingest(event, root)
             request = {"schema_version": "sas-attempt-admission-request/v1",
-                       "incident_id": "incident.0001", "action_id": "validator.repeat",
+                       "incident_id": "incident.0001", "action_id": "tool.harness-outcome-validate",
                        "preconditions_sha256": "a" * 64, "effect": "READ_ONLY",
                        "history_policy": "REQUIRE_PRIOR_EVIDENCE",
                        "changed_precondition_event_id": None}
