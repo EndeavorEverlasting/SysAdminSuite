@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "sysadminsuite-local-tools": {
+      "type": "stdio",
+      "command": "python",
+      "args": [
+        "-m",
+        "harness.mcp.sas_agent_tools_server"
+      ]
+    }
+  }
+}
