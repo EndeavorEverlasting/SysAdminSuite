@@ -175,7 +175,7 @@ def _finding_root() -> Path:
     return Path.home() / ".local" / "share" / "SysAdminSuite" / "Evidence" / "Findings"
 
 
-def _ingest_private(tool_id: str, result: dict, output_bytes: bytes) -> tuple[str, str]:
+def _ingest_private(tool_id: str, result: dict, output_bytes: bytes, finding_root: str | None = None) -> tuple[str, str]:
     path = ROOT / "harness/api/sas_finding_ingest.py"
     spec = importlib.util.spec_from_file_location("sas_finding_ingest", path)
     if spec is None or spec.loader is None:
@@ -183,7 +183,7 @@ def _ingest_private(tool_id: str, result: dict, output_bytes: bytes) -> tuple[st
     producer = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(producer)
     event_id = "tool-invoke-" + uuid.uuid4().hex
-    root = producer._root(None)
+    root = producer._root(finding_root)
     outdir = root / "tool-output"
     outdir.mkdir(mode=0o700, parents=True, exist_ok=True)
     output_path = outdir / (event_id + ".bin")
@@ -224,7 +224,7 @@ def _ingest_private(tool_id: str, result: dict, output_bytes: bytes) -> tuple[st
     return event_id, receipt["admission_state"]
 
 
-def run(tool_id: str, timeout_seconds: int = 90) -> dict:
+def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None) -> dict:
     registry, _ = _index()
     if tool_id not in SAFE_EXECUTORS:
         raise NavigatorError("NO_EXECUTOR_FOR_TOOL")
@@ -266,7 +266,7 @@ def run(tool_id: str, timeout_seconds: int = 90) -> dict:
         "output_truncated": len(stdout) == MAX_TOOL_OUTPUT or len(stderr) == MAX_TOOL_OUTPUT,
         "physical_target_observed": False, "live_device_proof": False,
     }
-    event_id, state = _ingest_private(tool_id, provenance, stdout + b"\n--- stderr ---\n" + stderr)
+    event_id, state = _ingest_private(tool_id, provenance, stdout + b"\n--- stderr ---\n" + stderr, finding_root)
     return {"schema_version": SCHEMA, "tool_id": tool_id, "execution_result": result,
             "exit_code": return_code, "source_revision_proof": revision["source_revision_proof"],
             "private_event_id": event_id, "private_evidence_state": state,
@@ -303,6 +303,7 @@ def main(argv=None) -> int:
     run_p = sub.add_parser("run")
     run_p.add_argument("tool_id")
     run_p.add_argument("--timeout", type=int, default=90)
+    run_p.add_argument("--finding-root", help="Approved private local Findings root (offline fixtures)")
     admit_p = sub.add_parser("admit")
     admit_p.add_argument("--request", required=True)
     args = parser.parse_args(argv)
@@ -312,7 +313,7 @@ def main(argv=None) -> int:
         elif args.action == "describe":
             payload = describe(args.tool_id)
         elif args.action == "run":
-            payload = run(args.tool_id, args.timeout)
+            payload = run(args.tool_id, args.timeout, args.finding_root)
         else:
             payload = admit(args.request)
         print(json.dumps(payload, sort_keys=True))
