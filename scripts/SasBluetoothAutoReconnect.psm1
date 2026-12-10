@@ -120,6 +120,12 @@ function Get-SasBluetoothAutoDisposition($Endpoint, [string]$DeviceId, [int]$Con
     'RECONNECT'
 }
 
+function Invoke-SasBluetoothAutoGuardedReconnect([string]$DeviceId, [scriptblock]$Observe, [scriptblock]$Reconnect) {
+    $final = & $Observe $DeviceId
+    if (-not (Test-SasBluetoothAutoCandidate $final $DeviceId)) { return 'RECHECK_NOT_ELIGIBLE' }
+    & $Reconnect $DeviceId
+}
+
 function Get-SasBluetoothAutoRecentAttempts([string]$EvidenceRoot, [string]$DeviceId, [datetime]$Now) {
     $items = @()
     foreach ($day in @($Now.AddDays(-1), $Now)) {
@@ -210,9 +216,7 @@ function Invoke-SasBluetoothAutoScan([string]$ProfilePath, [string]$EvidenceRoot
         $observe = { param($target) [SasBluetoothPairing]::Observe($target).GetAwaiter().GetResult() }
         $reconnect = {
             param($target)
-            $final = [SasBluetoothPairing]::Observe($target).GetAwaiter().GetResult()
-            if (-not (Test-SasBluetoothAutoCandidate $final $target)) { return 'RECHECK_NOT_ELIGIBLE' }
-            [SasBluetoothPairing]::Reconnect($target).GetAwaiter().GetResult()
+            Invoke-SasBluetoothAutoGuardedReconnect $target { param($id) [SasBluetoothPairing]::Observe($id).GetAwaiter().GetResult() } { param($id) [SasBluetoothPairing]::Reconnect($id).GetAwaiter().GetResult() }
         }
         $denyPair = { throw 'AUTOMATIC_PAIRING_FORBIDDEN' }
         $attempt = Invoke-SasBluetoothSavedDevice $device $false $observe $reconnect $denyPair
@@ -298,4 +302,4 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
         Start-Sleep -Seconds $IntervalSeconds
     } while ($true)
 }
-Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition,Test-SasBluetoothAutoTaskOwnership,Write-SasBluetoothAutoRecord
+Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition,Test-SasBluetoothAutoTaskOwnership,Write-SasBluetoothAutoRecord,Invoke-SasBluetoothAutoGuardedReconnect
