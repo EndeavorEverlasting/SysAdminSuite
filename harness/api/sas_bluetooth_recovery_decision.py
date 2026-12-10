@@ -97,6 +97,10 @@ def decide(snapshot: Mapping) -> dict:
         return result("RECONCILE_LAST_EFFECT", "UNKNOWN_EFFECT_MUST_NOT_BE_REPLAYED")
     if s["last_action"] and s["last_effect"] == "CONFIRMED" and not s["effect_readback_ref"]:
         raise DecisionError("CONFIRMED_EFFECT_NOT_WITNESSED")
+    if s["last_action"] == "REMOVE" and s["last_effect"] in ("FAILED", "CONFIRMED") and s["pairing_saved"] != "NO":
+        return result("RECONCILE_ASSOCIATION_REMOVAL", "DO_NOT_REPEAT_REMOVE_WITHOUT_POST_REMOVAL_ASSOCIATION_READBACK")
+    if s["last_action"] == "PAIR" and s["last_effect"] in ("FAILED", "CONFIRMED") and s["pairing_saved"] != "YES":
+        return result("RECONCILE_PAIRING", "DO_NOT_REPEAT_PAIR_WITHOUT_POST_PAIR_ASSOCIATION_READBACK")
     if s["radio_healthy"] != "YES":
         return result("TRACE_RADIO", "RADIO_HEALTH_NOT_ESTABLISHED")
     if s["target_identity_matched"] != "YES":
