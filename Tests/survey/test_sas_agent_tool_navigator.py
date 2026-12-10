@@ -84,6 +84,7 @@ class NavigatorTests(unittest.TestCase):
             observed = event["finding"]["measurements"]["tool_invocation_v1"]
             self.assertEqual(observed["registered_tool_id"], "harness-outcome-validate")
             self.assertEqual(observed["actor_identity"], "UNVERIFIED_LOCAL_PROCESS_CALLER")
+            self.assertEqual(observed["replay_admission_state"], "NOT_REQUESTED_NO_INCIDENT_CONTEXT")
             self.assertEqual(observed["source_revision_proof"], result["source_revision_proof"])
             self.assertFalse(observed["live_device_proof"])
             self.assertFalse(observed["approval_granted_by_tool"])
@@ -154,6 +155,8 @@ class NavigatorTests(unittest.TestCase):
             result = navigator.admit(str(path), str(root))
             self.assertEqual(result["decision"], "BLOCK_REPLAY")
             self.assertFalse(result["permission_to_mutate"])
+            with self.assertRaisesRegex(navigator.NavigatorError, "REPLAY_ADMISSION_BLOCK_REPLAY"):
+                navigator.run("harness-validate", finding_root=str(root), admission_request=str(path))
             self.assertEqual(len(list((root / "private").glob("*.json"))), 1)
 
     def test_cli_is_machine_readable_and_unknown_tool_blocked(self):
