@@ -159,10 +159,16 @@ def discover(domain: str, query: str | None = None) -> dict:
                 (domain == "evidence" and ("evidence" in v["id"] or "context" in v["id"])) or
                 (domain not in ("all", "harness", "evidence") and
                  domain.replace("-", "") in (v["id"] + " " + str(v.get("purpose", ""))).lower().replace("-", ""))]
+    tools = [_descriptor(x, outcomes) for x in eligible]
+    if domain == "all":
+        # Low-context inventory; inspect one chosen registered ID with describe.
+        tools = [{"tool_id": x["tool_id"], "capability": x["capability"],
+                  "requires_host_admission": x["requires_host_admission"]} for x in tools]
     return {"schema_version": SCHEMA, "domain": domain,
             "route": selected or ("repository-sprint" if domain in ("all", "harness") else "field-workflow"),
-            "tools": [_descriptor(x, outcomes) for x in eligible],
+            "tools": tools,
             "next_gate": "SELECT_REGISTERED_TOOL_AND_CHECK_REPLAY",
+            "detail_tool": "describe TOOL_ID",
             "invocation_is_authorization": False}
 
 
