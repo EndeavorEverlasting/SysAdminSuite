@@ -97,7 +97,22 @@ class NavigatorTests(unittest.TestCase):
             output = (Path(findings) / "tool-output" / (eid + ".bin"))
             self.assertTrue(output.is_file())
             self.assertGreater(output.stat().st_size, 0)
+            proof = navigator.verify_invocation(eid, findings)
+            self.assertEqual(proof["event_integrity"], "VERIFIED_LOCAL_HASH_RECEIPT")
+            self.assertEqual(proof["output_integrity"], "VERIFIED_LOCAL_SHA256")
+            self.assertEqual(proof["current_source_binding"], "MATCH")
+            self.assertFalse(proof["remote_source_attestation"])
+            self.assertFalse(proof["host_effect_proven"])
             self.assertNotIn("private:", json.dumps(result))
+            output.write_bytes(output.read_bytes() + b"tampered")
+            with self.assertRaisesRegex(navigator.NavigatorError, "PROVENANCE_OUTPUT_MISMATCH"):
+                navigator.verify_invocation(eid, findings)
+
+    def test_receipt_verification_never_accepts_untrusted_event_ids(self):
+        for value in ("../../etc/passwd", "tool-invoke-", "tool-invoke-" + "z" * 32):
+            with self.subTest(value=value):
+                with self.assertRaisesRegex(navigator.NavigatorError, "INVALID_EVENT_ID"):
+                    navigator.verify_invocation(value)
 
     def test_executable_tool_failures_still_emit_evidence_not_success(self):
         with tempfile.TemporaryDirectory() as directory:
