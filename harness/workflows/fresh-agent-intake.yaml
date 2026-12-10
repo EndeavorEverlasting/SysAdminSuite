@@ -90,7 +90,7 @@ stages:
     order: 4
     actions:
       - use the canonical command or workflow instead of reconstructing implementation details
-      - for recurring actions, run the repository-wide sas_attempt_admission.py reader on an exact private action and current material precondition digest; refuse replay of exhausted, previously successful, unavailable, rejected or blocked paths without proved changed conditions
+      - for recurring actions, run the repository-wide sas_attempt_admission.py reader on an exact private action and current material precondition digest; refuse replay of rejected actions unconditionally; refuse exhausted, previously successful, unavailable or blocked paths without new observed changed conditions
       - if incident history is missing or invalid, recover existing private receipts and do not demand already supplied operator steps again; an admission pass only selects a read-only action and does not grant mutation authorization
       - reuse existing maps, registries, schemas, validators, hooks, and skills before creating new authorities
       - keep product mutation outside harness-only sprints
