@@ -18,7 +18,10 @@
         "agent_tools.describe",
         "agent_tools.admit",
         "agent_tools.verify",
-        "agent_tools.run_offline"
+        "agent_tools.run_offline",
+        "agent_tools.evaluate",
+        "agent_tools.benchmark",
+        "agent_tools.readiness"
       ],
       "network_activity": false,
       "target_mutation": false,
