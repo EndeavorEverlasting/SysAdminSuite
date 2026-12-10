@@ -45,6 +45,10 @@ class NavigatorTests(unittest.TestCase):
         self.assertEqual(route["route"], "field-workflow")
         self.assertGreater(len(route["tools"]), 3)
         self.assertTrue(any(v["tool_id"] == "operator-evidence-recovery" for v in route["tools"]))
+        self.assertTrue(any(v["tool_id"] == "bluetooth.inspect" and
+                            v["requires_host_admission"] for v in route["tools"]))
+        self.assertTrue(any(v["tool_id"] == "bluetooth.capabilities" and
+                            v["requires_host_admission"] for v in route["tools"]))
         self.assertTrue(all("registered_command" not in v for v in route["tools"]),
                         "broad tool discovery must not dump full command templates into context")
         self.assertFalse(navigator.describe("operator-evidence-recovery")["requires_host_admission"] is False)
