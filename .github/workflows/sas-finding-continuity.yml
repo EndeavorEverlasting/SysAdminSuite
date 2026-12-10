@@ -91,3 +91,24 @@ jobs:
           [System.Management.Automation.Language.Parser]::ParseFile('scripts/Get-SasHostEvidence.ps1', [ref]$tokens, [ref]$errors) | Out-Null
           if (@($errors).Count -ne 0) { $errors | Out-String | Write-Error; exit 1 }
           Write-Output 'READ_ONLY_SOURCE_PARSE_PASS; NO_HOST_DEVICE_PROBE'
+
+      - name: Execute native Windows Services and Intel read-only inspection on disposable CI runner
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($domain in @('WindowsServices', 'IntelDrivers')) {
+            # Child PowerShell isolates script exit; inventory never printed or uploaded.
+            $raw = & powershell.exe -NoLogo -NoProfile -NonInteractive -File scripts/Get-SasHostEvidence.ps1 -Domain $domain 2>$null | Out-String
+            if ($LASTEXITCODE -ne 0 -or [string]::IsNullOrWhiteSpace($raw)) {
+              throw "WINDOWS_READ_ONLY_OBSERVATION_FAILED:$domain"
+            }
+            $observed = $raw | ConvertFrom-Json
+            if ($observed.schema_version -ne 'sas-host-inspection/v1' -or
+                $observed.status -ne 'OBSERVED_READ_ONLY' -or
+                $observed.domain -ne $domain -or
+                $observed.target_mutated -ne $false -or
+                $observed.record_count -lt 0) {
+              throw "WINDOWS_OBSERVATION_CONTRACT_INVALID:$domain"
+            }
+            Write-Output "WINDOWS_RUNNER_READ_ONLY_OS_OBSERVED:$domain count=$($observed.record_count)"
+          }
