@@ -53,12 +53,10 @@ class NavigatorTests(unittest.TestCase):
             navigator.discover("unlisted-domain")
         with self.assertRaises(navigator.NavigatorError):
             navigator.describe("arbitrary.module")
-        with mock.patch.object(navigator, "_load", wraps=navigator._load) as patched:
-            source = navigator._load(navigator.REGISTRIES["commands"])
-            source["commands"][0]["id"] = "harness-validate"
-            def fake(path):
-                return source if path == navigator.REGISTRIES["commands"] else navigator._load(path)
-            patched.side_effect = fake
+        original = navigator._load
+        source = original(navigator.REGISTRIES["commands"])
+        source["commands"][0]["id"] = "harness-validate"
+        with mock.patch.object(navigator, "_load", side_effect=lambda path: source if path == navigator.REGISTRIES["commands"] else original(path)):
             with self.assertRaises(navigator.NavigatorError):
                 navigator._index()
 
