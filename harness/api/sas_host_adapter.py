@@ -77,7 +77,13 @@ def inspect(domain: str, expected_source_head: str) -> dict:
     # Retain failed/partial nonempty observations privately, without publishing
     # their device identifiers, service accounts, driver INF names, or stderr.
     invocation = {
+        "schema_version": navigator.RUN_SCHEMA,
         "registered_tool_id": "sas-host-inspect",
+        "selection_authority": navigator.REGISTRIES["commands"],
+        "script_sha256": navigator._sha(SCRIPT.read_bytes()),
+        "command_registry_sha256": navigator._sha(
+            (ROOT / navigator.REGISTRIES["commands"]).read_bytes()),
+        "combined_output_sha256": navigator._sha(raw),
         "execution_adapter": "EXACT_REGISTERED_WINDOWS_READ_ONLY",
         "actor_identity": "UNVERIFIED_LOCAL_PROCESS_CALLER",
         "source_revision": expected_source_head,

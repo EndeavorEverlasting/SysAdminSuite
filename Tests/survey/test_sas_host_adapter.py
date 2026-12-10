@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 import subprocess
+import tempfile
 import sys
 import unittest
 from unittest import mock
@@ -78,6 +79,30 @@ class HostAdapterTests(unittest.TestCase):
                 self.assertFalse(run.call_args.kwargs["check"])
                 self.assertEqual(ingest.call_args.args[0], "sas-host-inspect")
                 self.assertIn(b"private device identifier", ingest.call_args.args[2])
+
+    def test_real_private_ingest_then_independent_readback_and_tamper_refusal(self):
+        with tempfile.TemporaryDirectory() as folder:
+            findings = str(Path(folder) / "Findings")
+            original_ingest = host.navigator._ingest_private
+            with mock.patch.object(host, "_is_windows", return_value=True), \
+                 mock.patch.object(host.navigator, "_git_head", return_value={
+                     "source_revision": SHA, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}), \
+                 mock.patch.object(host.subprocess, "run", return_value=completed("WindowsServices")), \
+                 mock.patch.object(host.navigator, "_ingest_private",
+                     side_effect=lambda tool_id, observed, raw: original_ingest(tool_id, observed, raw, findings)):
+                observed = host.inspect("windows-services", SHA)
+                event = observed["private_event_id"]
+                proof = host.navigator.verify_invocation(event, findings)
+                self.assertEqual(proof["event_integrity"], "VERIFIED_LOCAL_HASH_RECEIPT")
+                self.assertEqual(proof["output_integrity"], "VERIFIED_LOCAL_SHA256")
+                self.assertEqual(proof["current_source_binding"], "MATCH")
+                self.assertTrue(proof["read_only_host_observation"])
+                self.assertFalse(proof["host_effect_proven"])
+                self.assertEqual(proof["identity_attribution"], "UNVERIFIED_LOCAL_PROCESS_CALLER")
+                out = Path(findings) / "tool-output" / (event + ".bin")
+                out.write_bytes(b"altered-private-inventory")
+                with self.assertRaisesRegex(host.navigator.NavigatorError, "PROVENANCE_OUTPUT_MISMATCH"):
+                    host.navigator.verify_invocation(event, findings)
 
     def test_error_exit_is_not_a_success_receipt(self):
         with mock.patch.object(host, "_is_windows", return_value=True), \

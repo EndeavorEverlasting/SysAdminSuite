@@ -50,6 +50,8 @@ LOCAL_MCP_TOOLS = {
 }
 # Host-bound MCP tools remain separate from safe offline validators.
 HOST_MCP_TOOLS = {"sas-host-inspect": "sas_host_inspect"}
+# This table is ONLY for receipt verification; it grants no offline execution.
+HOST_VERIFICATION_SOURCES = {"sas-host-inspect": "scripts/Get-SasHostEvidence.ps1"}
 
 
 class NavigatorError(Exception):
@@ -386,13 +388,31 @@ def verify_invocation(event_id: str, finding_root: str | None = None) -> dict:
     if observed.get("combined_output_sha256") != _sha(output):
         raise NavigatorError("PROVENANCE_OUTPUT_MISMATCH")
     selected_id = observed.get("registered_tool_id")
-    if selected_id not in SAFE_EXECUTORS:
+    host_observation = selected_id in HOST_VERIFICATION_SOURCES
+    if selected_id in SAFE_EXECUTORS:
+        code_relative = SAFE_EXECUTORS[selected_id]
+        if observed.get("execution_adapter") != "EXACT_REGISTERED_OFFLINE":
+            raise NavigatorError("PROVENANCE_ADAPTER_MISMATCH")
+    elif host_observation:
+        code_relative = HOST_VERIFICATION_SOURCES[selected_id]
+        if (observed.get("execution_adapter") != "EXACT_REGISTERED_WINDOWS_READ_ONLY"
+                or observed.get("proof_scope") != "LOCAL_HOST_READ_ONLY_OBSERVATION"
+                or observed.get("driver_installed_or_changed") is not False
+                or observed.get("service_changed") is not False
+                or observed.get("approval_granted_by_tool") is not False):
+            raise NavigatorError("PROVENANCE_HOST_EFFECT_MISMATCH")
+    else:
         raise NavigatorError("PROVENANCE_UNREGISTERED_TOOL")
-    code = ROOT / SAFE_EXECUTORS[selected_id]
+    registered, _ = _index()
+    if selected_id not in registered:
+        raise NavigatorError("PROVENANCE_UNREGISTERED_TOOL")
+    code = ROOT / code_relative
     source_match = (code.is_file() and not code.is_symlink()
                     and observed.get("script_sha256") == _sha(code.read_bytes())
                     and observed.get("command_registry_sha256") ==
                     _sha((ROOT / REGISTRIES["commands"]).read_bytes()))
+    if host_observation:
+        source_match = source_match and observed.get("source_revision") == _git_head()["source_revision"]
     return {
         "schema_version": "sas-agent-tool-verification/v1",
         "event_id": event_id,
@@ -402,6 +422,8 @@ def verify_invocation(event_id: str, finding_root: str | None = None) -> dict:
         "current_source_binding": "MATCH" if source_match else "DIFFERS_OR_UNAVAILABLE",
         "identity_attribution": "UNVERIFIED_LOCAL_PROCESS_CALLER",
         "remote_source_attestation": False,
+        "read_only_host_observation": (host_observation
+                                        and observed.get("execution_result") == "EXIT_ZERO"),
         "host_effect_proven": False,
     }
 
@@ -428,7 +450,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Existing SAS command tool navigator (read-only by default)")
     sub = parser.add_subparsers(dest="action", required=True)
     discover_p = sub.add_parser("discover")
-    discover_p.add_argument("--domain", choices=("all", "harness", "evidence", "bluetooth", "android", "printer", "dock", "cc-reader", "cybernet", "deployment"), default="all")
+    discover_p.add_argument("--domain", choices=("all", "harness", "evidence", "bluetooth", "android", "printer", "dock", "cc-reader", "cybernet", "deployment", "windows-services", "intel-drivers"), default="all")
     discover_p.add_argument("--intent")
     describe_p = sub.add_parser("describe")
     describe_p.add_argument("tool_id")
