@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [Parameter(Position=0)][ValidateSet('capabilities','inspect','list','profile-save','profile-list','restore','watch','pair','ensure-service','restart','reenumerate','prepare')][string]$Command='capabilities',
+    [Parameter(Position=0)][ValidateSet('capabilities','inspect','list','profile-save','profile-list','restore','watch','auto-once','auto-watch','auto-install','auto-remove','auto-status','pair','ensure-service','restart','reenumerate','prepare')][string]$Command='capabilities',
     [string]$ExactName,[string]$DeviceId,[string]$ServiceName,[string]$InstanceId,[string]$Destination,
     [ValidateRange(10,3600)][int]$IntervalSeconds=30
 )
@@ -70,6 +70,12 @@ try {
     Import-Module (Join-Path $PSScriptRoot 'SasBluetoothRuntime.psm1') -Force
     $root=Split-Path $PSScriptRoot -Parent
     if(Test-Path -LiteralPath (Join-Path $root 'bluetooth-bundle.json')){$null=Test-SasBluetoothBundle $root}
+    if ($Command -in 'auto-once','auto-watch','auto-install','auto-remove','auto-status') {
+        Import-Module (Join-Path $PSScriptRoot 'SasBluetoothProfile.psm1') -Force
+        Import-Module (Join-Path $PSScriptRoot 'SasBluetoothAutoReconnect.psm1') -Force
+        Invoke-SasBluetoothAutoReconnect -Command $Command -IntervalSeconds $IntervalSeconds -ScriptPath $PSCommandPath
+        exit 0
+    }
     if ($Command -in 'profile-save','profile-list','restore','watch') {
         Invoke-SasBluetoothProfileCommand
         exit 0
