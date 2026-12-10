@@ -1,0 +1,54 @@
+{
+  "schema": "sas.bluetooth-source-certification/v1",
+  "owner": "EndeavorEverlasting/SysAdminSuite",
+  "parent_issue": 581,
+  "pr": 592,
+  "authored_surface": "CHATGPT_WEB_USER_ROLE_REPORTED",
+  "executing_runtime": "CHATGPT_LINUX_PYTHON_3_13",
+  "host_impact": "NONE",
+  "review_scope": "SOURCE_PORTABLE_FIXTURE_ONLY",
+  "source": {
+    "path": "harness/api/sas_bluetooth_recovery_decision.py",
+    "sha256": "de3ff9537cef9c8a1b0b59fe0d9efbb914153956e055754593f9aa90df81110d",
+    "git_blob_sha1": "3d55771f365debb3668f796a27a5ee269edc36f9"
+  },
+  "tests": {
+    "path": "Tests/survey/test_bluetooth_recovery_decision.py",
+    "sha256": "5898ac0896c0236cecd415a4572d82949ed1018ffc068cd69d4b9fc66f7f8c6b",
+    "git_blob_sha1": "b2035e4988e79900663f2f3b885b3d32bb9799f0",
+    "command": "python -m unittest discover -s Tests/survey -p test_bluetooth_recovery_decision.py -v",
+    "case_count": 16,
+    "failures": 0,
+    "errors": 0,
+    "clauses": [
+      "EXACT_TARGET",
+      "UNKNOWN_TRANSPORT",
+      "RECONNECT_VS_UNPAIR",
+      "UNKNOWN_EFFECT",
+      "POST_EFFECT_PAIR_STATE",
+      "AUDIO_PROOF",
+      "SUBPROCESS_CLI",
+      "DURABLE_RECEIPT_SELF_CHECK"
+    ]
+  },
+  "fixture_e2e": {
+    "class": "SYNTHETIC_OFFLINE",
+    "entrypoint": "harness/api/sas_bluetooth_recovery_decision.py",
+    "boundary": "python_subprocess",
+    "result": "JSON_STDOUT_AND_EXIT_CODE",
+    "negative_exit": 2,
+    "physical_device": "NOT_OBSERVED"
+  },
+  "independent_validation": {
+    "provider_blob_readback": "GITHUB_BRANCH_SOURCE_AND_TEST_EQUAL_TO_EXECUTED_BYTES",
+    "trusted_windows_live_proof": "NOT_OBSERVED",
+    "physical_audio": "NOT_OBSERVED",
+    "actor_physical_human_input": "NOT_PROVEN"
+  },
+  "followup": [
+    "REVIEW_CURRENT_SHA",
+    "CHECK_REAL_EXECUTED_CI",
+    "MERGE_SOURCE_IF_QUALIFIED",
+    "WINDOWS_NATIVE_HOST_ADAPTER_AND_PHYSICAL_AUDIO"
+  ]
+}
