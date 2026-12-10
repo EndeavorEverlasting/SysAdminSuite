@@ -108,6 +108,20 @@ def _current_canonical_checkout(runner) -> bool:
     branch = git('branch', '--show-current')
     if not branch or branch.returncode != 0 or branch.stdout.strip() != 'main':
         return False
+    # Git url.*.insteadOf may rewrite an approved raw origin to a local mirror.
+    # --get-url reports the *effective* URL after rewrites; no host operation
+    # runs unless it matches a canonical provider endpoint exactly.
+    effective = git('ls-remote', '--get-url', 'origin')
+    trusted = {
+        'https://github.com/EndeavorEverlasting/SysAdminSuite',
+        'https://github.com/EndeavorEverlasting/SysAdminSuite.git',
+        'git@github.com:EndeavorEverlasting/SysAdminSuite',
+        'git@github.com:EndeavorEverlasting/SysAdminSuite.git',
+        'ssh://git@github.com/EndeavorEverlasting/SysAdminSuite',
+        'ssh://git@github.com/EndeavorEverlasting/SysAdminSuite.git',
+    }
+    if not effective or effective.returncode != 0 or effective.stdout.strip() not in trusted:
+        return False
     remote = git('ls-remote', '--symref', 'origin', 'HEAD')
     if not remote or remote.returncode != 0:
         return False
