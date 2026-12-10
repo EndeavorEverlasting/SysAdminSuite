@@ -134,6 +134,16 @@ class FullCertTests(unittest.TestCase):
         r["Result"] = "PARTIAL_OR_UNKNOWN_EFFECT"
         self.assertFalse(mod.evaluate(r)["exact_stale_cache_eviction_and_repair"])
 
+    def test_inspect_with_forged_execute_stages_not_repair(self):
+        r = receipt()
+        r["Action"] = "inspect"
+        self.assertFalse(mod.evaluate(r)["code_only_repair_after_local_console_approval"])
+
+    def test_failed_cache_stage_cannot_pass_clean_unpair(self):
+        r = receipt(stale=False)
+        stage(r, "STALE_PEER_EVICTION")["Status"] = "FAIL"
+        self.assertFalse(mod.evaluate(r)["native_unpair_repair"])
+
     def test_source_not_provider_authenticated(self):
         a = mod.evaluate(receipt())
         self.assertEqual(a["independent_host_origin"], "NOT_AUTHENTICATED")
