@@ -1,0 +1,327 @@
+#!/usr/bin/env python3
+"""Registry-backed local SAS agent tool navigator.
+
+Discovery never runs a command. Execution is limited to three exact registered,
+offline repository validators. Host/field tools remain visible but require their
+existing admission and front-door workflows. Private provenance uses the
+existing SAS finding ingestion store; this is not a second incident database.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import importlib.util
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+SCHEMA = "sas-agent-tool-navigator/v1"
+RUN_SCHEMA = "sas-agent-tool-invocation/v1"
+# A reviewed adapter table, NOT an invitation to execute command strings from a registry.
+SAFE_EXECUTORS = {
+    "harness-validate": "harness/validators/validate-harness-registries.py",
+    "harness-outcome-validate": "harness/validators/validate-outcome-contracts.py",
+    "harness-completeness": "Tests/survey/test_operational_harness_completeness_contracts.py",
+}
+REGISTRIES = {
+    "commands": "harness/api/harness-command-registry.json",
+    "outcomes": "harness/api/harness-outcome-registry.json",
+    "artifacts": "harness/api/harness-artifact-registry.json",
+    "routes": "harness/api/agent-routing-manifest.json",
+    "bluetooth": "harness/api/bluetooth-peripheral-incident-route.v1.json",
+}
+VALIDATOR_REGISTRY = "harness/api/harness-validator-registry.json"
+MAX_TOOL_OUTPUT = 1_000_000
+
+
+class NavigatorError(Exception):
+    pass
+
+
+def _sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()
+
+
+def _load(path: str) -> dict[str, Any]:
+    source = ROOT / path
+    if source.is_symlink() or not source.is_file():
+        raise NavigatorError("CANONICAL_SOURCE_UNAVAILABLE")
+    raw = source.read_bytes()
+    try:
+        result = json.loads(raw)
+    except (ValueError, UnicodeError) as exc:
+        raise NavigatorError("CANONICAL_SOURCE_INVALID") from exc
+    if not isinstance(result, dict):
+        raise NavigatorError("CANONICAL_SOURCE_INVALID")
+    return result
+
+
+def _index() -> tuple[dict, dict]:
+    commands = _load(REGISTRIES["commands"])
+    outcome = _load(REGISTRIES["outcomes"])
+    if commands.get("schema_version") != "sas-harness-command-registry/v1":
+        raise NavigatorError("COMMAND_REGISTRY_MISMATCH")
+    if outcome.get("schema_version") != "sas-harness-outcome-registry/v1":
+        raise NavigatorError("OUTCOME_REGISTRY_MISMATCH")
+    entries = commands.get("commands")
+    if not isinstance(entries, list) or not all(isinstance(x, dict) and isinstance(x.get("id"), str) for x in entries):
+        raise NavigatorError("COMMAND_REGISTRY_INVALID")
+    ids = [e["id"] for e in entries]
+    if len(set(ids)) != len(ids):
+        raise NavigatorError("DUPLICATE_COMMAND_IDS")
+    mapping = {e["id"]: e for e in entries}
+    for tool_id, path in SAFE_EXECUTORS.items():
+        c = mapping.get(tool_id)
+        if not c or c.get("command") != "python " + path or c.get("mutation") != "repository_read_only" or c.get("network") is not False:
+            raise NavigatorError("SAFE_EXECUTOR_REGISTRY_DRIFT")
+        p = ROOT / path
+        if p.is_symlink() or not p.is_file() or ROOT not in p.resolve().parents:
+            raise NavigatorError("SAFE_EXECUTOR_SOURCE_UNAVAILABLE")
+    return mapping, outcome
+
+
+def _git_head() -> dict[str, str]:
+    try:
+        cp = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"],
+                            capture_output=True, text=True, timeout=5, check=False)
+        sha = cp.stdout.strip()
+        if cp.returncode == 0 and len(sha) == 40 and all(c in "0123456789abcdef" for c in sha):
+            return {"source_revision": sha, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}
+    except (OSError, subprocess.TimeoutExpired):
+        pass
+    return {"source_revision": "UNKNOWN", "source_revision_proof": "UNAVAILABLE"}
+
+
+def _descriptor(cmd: dict, outcomes: dict) -> dict:
+    tool_id = cmd["id"]
+    artifact = next((c.get("success_artifact_id") for c in outcomes.get("contracts", [])
+                     if c.get("command_id") == tool_id), None)
+    executable = tool_id in SAFE_EXECUTORS
+    return {
+        "tool_id": tool_id,
+        "command_id": tool_id,
+        "source": cmd.get("source_of_truth"),
+        "effect_class": cmd.get("mutation"),
+        "network_required": cmd.get("network"),
+        "registered_command": cmd.get("command"),
+        "artifact_id": artifact,
+        "capability": "EXECUTABLE_OFFLINE" if executable else "DELEGATE_TO_EXISTING_WORKFLOW",
+        "requires_host_admission": not executable,
+    }
+
+
+def discover(domain: str, query: str | None = None) -> dict:
+    commands, outcomes = _index()
+    routes = _load(REGISTRIES["routes"])
+    if routes.get("schema_version") != "sas-agent-routing-manifest/v1":
+        raise NavigatorError("ROUTING_REGISTRY_INVALID")
+    selected = None
+    if domain == "bluetooth":
+        policy = _load(REGISTRIES["bluetooth"])
+        native = [{"tool_id": "bluetooth." + g["id"].lower(),
+                   "registered_command": g["command"], "capability": "HOST_WORKFLOW_ONLY",
+                   "effect_class": g["effect"], "approval_required": g["requires_approval"],
+                   "proof": g["proof"], "host_runtime_proved": False}
+                  for g in policy["ordered_gates"]]
+        return {"schema_version": SCHEMA, "domain": domain, "route": "field-workflow",
+                "tools": native,
+                "next_gate": "HOST_ADMISSION_AND_PRIOR_ATTEMPT_REPLAY_CHECK",
+                "note": "No host command executed; use the verified canonical field front door."}
+    if query:
+        hits = []
+        for trigger in routes.get("triggers", []):
+            phrases = trigger.get("deterministic_task_signals", [])
+            if isinstance(phrases, list) and any(isinstance(s, str) and s.casefold() in query.casefold() for s in phrases):
+                hits.append(trigger)
+        if hits:
+            hits.sort(key=lambda x: x["priority"], reverse=True)
+            if len(hits) > 1 and hits[0]["priority"] == hits[1]["priority"] and hits[0]["target"] != hits[1]["target"]:
+                raise NavigatorError("AMBIGUOUS_ROUTE")
+            selected = hits[0]["target"]
+    if domain not in ("all", "harness", "evidence"):
+        raise NavigatorError("UNRECOGNIZED_DOMAIN")
+    eligible = [v for v in commands.values() if domain == "all" or
+                (domain == "harness" and v["id"] in SAFE_EXECUTORS) or
+                (domain == "evidence" and ("evidence" in v["id"] or "context" in v["id"]))]
+    return {"schema_version": SCHEMA, "domain": domain,
+            "route": selected or ("repository-sprint" if domain in ("all", "harness") else "field-workflow"),
+            "tools": [_descriptor(x, outcomes) for x in eligible],
+            "next_gate": "SELECT_REGISTERED_TOOL_AND_CHECK_REPLAY",
+            "invocation_is_authorization": False}
+
+
+def describe(tool_id: str) -> dict:
+    commands, outcomes = _index()
+    if tool_id in commands:
+        return {"schema_version": SCHEMA, **_descriptor(commands[tool_id], outcomes)}
+    if tool_id.startswith("bluetooth."):
+        for item in discover("bluetooth")["tools"]:
+            if item["tool_id"] == tool_id:
+                return {"schema_version": SCHEMA, **item}
+    raise NavigatorError("UNKNOWN_TOOL_ID")
+
+
+def _finding_root() -> Path:
+    if os.name == "nt":
+        base = Path(os.environ.get("LOCALAPPDATA") or (Path.home() / "AppData" / "Local"))
+        return base / "SysAdminSuite" / "Evidence" / "Findings"
+    return Path.home() / ".local" / "share" / "SysAdminSuite" / "Evidence" / "Findings"
+
+
+def _ingest_private(tool_id: str, result: dict, output_bytes: bytes) -> tuple[str, str]:
+    path = ROOT / "harness/api/sas_finding_ingest.py"
+    spec = importlib.util.spec_from_file_location("sas_finding_ingest", path)
+    if spec is None or spec.loader is None:
+        raise NavigatorError("FINDING_PRODUCER_UNAVAILABLE")
+    producer = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(producer)
+    event_id = "tool-invoke-" + uuid.uuid4().hex
+    root = producer._root(None)
+    outdir = root / "tool-output"
+    outdir.mkdir(mode=0o700, parents=True, exist_ok=True)
+    output_path = outdir / (event_id + ".bin")
+    if output_path.exists() or output_path.is_symlink():
+        raise NavigatorError("OUTPUT_ID_COLLISION")
+    handle, stage = tempfile.mkstemp(prefix=".sas-tool-", dir=outdir)
+    try:
+        if os.name != "nt":
+            os.fchmod(handle, 0o600)
+        with os.fdopen(handle, "wb") as f:
+            f.write(output_bytes)
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(stage, output_path)
+    finally:
+        if os.path.exists(stage):
+            os.unlink(stage)
+    event = {
+        "schema_version": "sas-finding-event/v1",
+        "event_id": event_id,
+        "logical_subject_key": "sas-agent-tool-runtime",
+        "event_type": "FINDING_RECORDED",
+        "occurred_at": datetime.now(timezone.utc).isoformat(),
+        "evidence_ref": "private:tool-output/" + event_id,
+        "category": "automation",
+        "proof_level": "observed_runtime",
+        "privacy": "private_operational",
+        "finding": {
+            "summary": "A registered offline agent tool command was invoked",
+            "measurements": {"tool_invocation_v1": result}
+        }
+    }
+    try:
+        receipt = producer.ingest(event, root)
+    except Exception as exc:
+        # Keep original evidence recoverable; no claim of persistence success.
+        raise NavigatorError("TOOL_PROVENANCE_INGEST_FAILED") from exc
+    return event_id, receipt["admission_state"]
+
+
+def run(tool_id: str, timeout_seconds: int = 90) -> dict:
+    registry, _ = _index()
+    if tool_id not in SAFE_EXECUTORS:
+        raise NavigatorError("NO_EXECUTOR_FOR_TOOL")
+    if not 1 <= timeout_seconds <= 180:
+        raise NavigatorError("TIMEOUT_OUT_OF_BOUNDS")
+    command = registry[tool_id]
+    script = ROOT / SAFE_EXECUTORS[tool_id]
+    revision = _git_head()
+    registry_hash = _sha((ROOT / REGISTRIES["commands"]).read_bytes())
+    script_hash = _sha(script.read_bytes())
+    result = "PROCESS_UNAVAILABLE"
+    return_code = None
+    stdout = b""
+    stderr = b""
+    try:
+        child = subprocess.run([sys.executable, str(script)], cwd=ROOT,
+                               stdin=subprocess.DEVNULL, capture_output=True,
+                               timeout=timeout_seconds, check=False, shell=False)
+        return_code = child.returncode
+        stdout = child.stdout[:MAX_TOOL_OUTPUT]
+        stderr = child.stderr[:MAX_TOOL_OUTPUT]
+        result = "EXIT_ZERO" if return_code == 0 else "EXIT_NONZERO"
+    except subprocess.TimeoutExpired as exc:
+        stdout = (exc.stdout or b"")[:MAX_TOOL_OUTPUT]
+        stderr = (exc.stderr or b"")[:MAX_TOOL_OUTPUT]
+        result = "TIMED_OUT"
+    except OSError:
+        result = "PROCESS_UNAVAILABLE"
+    provenance = {
+        "schema_version": RUN_SCHEMA, "registered_tool_id": tool_id,
+        "canonical_command": command["command"], "declared_effect": "repository_read_only",
+        "actor_identity": "UNVERIFIED_LOCAL_PROCESS_CALLER",
+        "invocation_origin": "LOCAL_CLI_PROCESS", "approval_granted_by_tool": False,
+        "source_revision": revision["source_revision"],
+        "source_revision_proof": revision["source_revision_proof"],
+        "command_registry_sha256": registry_hash, "script_sha256": script_hash,
+        "execution_result": result, "exit_code": return_code,
+        "stdout_sha256": _sha(stdout), "stderr_sha256": _sha(stderr),
+        "output_truncated": len(stdout) == MAX_TOOL_OUTPUT or len(stderr) == MAX_TOOL_OUTPUT,
+        "physical_target_observed": False, "live_device_proof": False,
+    }
+    event_id, state = _ingest_private(tool_id, provenance, stdout + b"\n--- stderr ---\n" + stderr)
+    return {"schema_version": SCHEMA, "tool_id": tool_id, "execution_result": result,
+            "exit_code": return_code, "source_revision_proof": revision["source_revision_proof"],
+            "private_event_id": event_id, "private_evidence_state": state,
+            "output_sha256": _sha(stdout + b"\n--- stderr ---\n" + stderr),
+            "host_effect_claimed": False}
+
+
+def admit(request_path: str) -> dict:
+    spec = importlib.util.spec_from_file_location("sas_attempt_admission", ROOT / "harness/api/sas_attempt_admission.py")
+    if spec is None or spec.loader is None:
+        raise NavigatorError("REPLAY_ENGINE_UNAVAILABLE")
+    policy = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(policy)
+    req = Path(request_path)
+    if req.is_symlink() or req.stat().st_size > 4096:
+        raise NavigatorError("INVALID_PRIVATE_REQUEST")
+    try:
+        request = json.loads(req.read_text(encoding="utf-8"))
+        decision = policy.decide(request, policy._events(policy._root(None)))
+    except (ValueError, OSError, TypeError) as exc:
+        raise NavigatorError("REPLAY_EVIDENCE_INVALID") from exc
+    return {"schema_version": SCHEMA, "decision": decision,
+            "permission_to_mutate": False, "effect": "READ_ONLY_ADMISSION_ONLY"}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description="Existing SAS command tool navigator (read-only by default)")
+    sub = parser.add_subparsers(dest="action", required=True)
+    discover_p = sub.add_parser("discover")
+    discover_p.add_argument("--domain", choices=("all", "harness", "evidence", "bluetooth"), default="all")
+    discover_p.add_argument("--intent")
+    describe_p = sub.add_parser("describe")
+    describe_p.add_argument("tool_id")
+    run_p = sub.add_parser("run")
+    run_p.add_argument("tool_id")
+    run_p.add_argument("--timeout", type=int, default=90)
+    admit_p = sub.add_parser("admit")
+    admit_p.add_argument("--request", required=True)
+    args = parser.parse_args(argv)
+    try:
+        if args.action == "discover":
+            payload = discover(args.domain, args.intent)
+        elif args.action == "describe":
+            payload = describe(args.tool_id)
+        elif args.action == "run":
+            payload = run(args.tool_id, args.timeout)
+        else:
+            payload = admit(args.request)
+        print(json.dumps(payload, sort_keys=True))
+        return 0 if payload.get("execution_result", "EXIT_ZERO") == "EXIT_ZERO" and payload.get("decision", "ADMIT_READ_ONLY") == "ADMIT_READ_ONLY" else 2
+    except (NavigatorError, OSError, ValueError, UnicodeError) as exc:
+        print(json.dumps({"schema_version": SCHEMA, "status": "BLOCKED",
+                          "reason": str(exc) if isinstance(exc, NavigatorError) else "UNAVAILABLE"}, sort_keys=True))
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
