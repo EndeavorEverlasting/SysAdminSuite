@@ -283,7 +283,7 @@ def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None
             "host_effect_claimed": False}
 
 
-def admit(request_path: str) -> dict:
+def admit(request_path: str, finding_root: str | None = None) -> dict:
     spec = importlib.util.spec_from_file_location("sas_attempt_admission", ROOT / "harness/api/sas_attempt_admission.py")
     if spec is None or spec.loader is None:
         raise NavigatorError("REPLAY_ENGINE_UNAVAILABLE")
@@ -294,7 +294,7 @@ def admit(request_path: str) -> dict:
         raise NavigatorError("INVALID_PRIVATE_REQUEST")
     try:
         request = json.loads(req.read_text(encoding="utf-8"))
-        decision = policy.decide(request, policy._events(policy._root(None)))
+        decision = policy.decide(request, policy._events(policy._root(finding_root)))
     except (ValueError, OSError, TypeError) as exc:
         raise NavigatorError("REPLAY_EVIDENCE_INVALID") from exc
     return {"schema_version": SCHEMA, "decision": decision,
@@ -315,6 +315,7 @@ def main(argv=None) -> int:
     run_p.add_argument("--finding-root", help="Approved private local Findings root (offline fixtures)")
     admit_p = sub.add_parser("admit")
     admit_p.add_argument("--request", required=True)
+    admit_p.add_argument("--finding-root", help="Existing private SAS Findings root")
     args = parser.parse_args(argv)
     try:
         if args.action == "discover":
@@ -324,7 +325,7 @@ def main(argv=None) -> int:
         elif args.action == "run":
             payload = run(args.tool_id, args.timeout, args.finding_root)
         else:
-            payload = admit(args.request)
+            payload = admit(args.request, args.finding_root)
         print(json.dumps(payload, sort_keys=True))
         return 0 if payload.get("execution_result", "EXIT_ZERO") == "EXIT_ZERO" and payload.get("decision", "ADMIT_READ_ONLY") == "ADMIT_READ_ONLY" else 2
     except (NavigatorError, OSError, ValueError, UnicodeError) as exc:
