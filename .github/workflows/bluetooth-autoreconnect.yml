@@ -24,10 +24,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Run Linux source and safety admission
-        run: |
-          python Tests/survey/test_bluetooth_autoreconnect.py -v
-          python Tests/survey/test_bluetooth_incident_route.py -v
-          python Tests/survey/test_bluetooth_peripheral_recovery.py -v
+        run: python -m unittest discover -s Tests/survey -p "test_bluetooth_*.py" -v
 
   native-policy:
     runs-on: windows-latest
@@ -37,7 +34,4 @@ jobs:
         with:
           python-version: '3.11'
       - name: Run actual Windows PowerShell decision matrix
-        run: |
-          python Tests/survey/test_bluetooth_autoreconnect.py -v
-          python Tests/survey/test_bluetooth_incident_route.py -v
-          python Tests/survey/test_bluetooth_peripheral_recovery.py -v
+        run: python -m unittest discover -s Tests/survey -p "test_bluetooth_*.py" -v
