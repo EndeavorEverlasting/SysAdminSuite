@@ -91,6 +91,12 @@ class FullCertTests(unittest.TestCase):
         stage(r, "FRESH_PAIR")["Status"] = "UNKNOWN_OR_FAIL"
         self.assertFalse(mod.evaluate(r)["exact_stale_cache_eviction_and_repair"])
 
+    def test_no_audio_endpoint_candidate_is_not_recovery(self):
+        r = receipt()
+        stage(r, "AUDIO_ENDPOINT")["Status"] = "NOT_OBSERVED"
+        self.assertFalse(mod.evaluate(r)["exact_stale_cache_eviction_and_repair"])
+        self.assertFalse(mod.evaluate(r)["native_unpair_repair"])
+
     def test_no_protected_input(self):
         r = receipt()
         stage(r, "PROTECTED_INPUT")["Status"] = "NOT_OBSERVED"
