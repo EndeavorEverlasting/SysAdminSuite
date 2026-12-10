@@ -1,0 +1,117 @@
+"""Offline source and harmless native policy tests for per-user Bluetooth auto reconnect."""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import unittest
+
+ROOT = Path(__file__).resolve().parents[2]
+MODULE = ROOT / "scripts" / "SasBluetoothAutoReconnect.psm1"
+
+
+class SourceAdmission(unittest.TestCase):
+    def setUp(self):
+        self.module = MODULE.read_text(encoding="utf-8")
+        self.cli = (ROOT / "scripts/SasBluetooth.ps1").read_text(encoding="utf-8")
+        self.bundler = (ROOT / "scripts/Prepare-BluetoothPeripheralBundle.ps1").read_text(encoding="utf-8")
+        self.runtime = (ROOT / "scripts/SasBluetoothRuntime.psm1").read_text(encoding="utf-8")
+
+    def test_existing_technician_entrypoint_owns_commands(self):
+        for command in ("auto-once", "auto-watch", "auto-install", "auto-remove", "auto-status"):
+            with self.subTest(command=command):
+                self.assertIn("'" + command + "'", self.cli)
+        self.assertIn("Invoke-SasBluetoothAutoReconnect", self.cli)
+        self.assertIn("SasBluetooth.cmd", (ROOT / "docs/field/BLUETOOTH-PERIPHERAL-RECOVERY.md").read_text())
+
+    def test_automatic_repair_excludes_destructive_escalations(self):
+        for forbidden in ("RestartAdapter", "ReenumerateAdapter", "pnputil", "Remove-PnpDevice",
+                          "Remove-ItemProperty", "Set-Service", "PairSaved", "Start-Service"):
+            with self.subTest(forbidden=forbidden):
+                self.assertNotIn(forbidden, self.module)
+        self.assertIn("AUTOMATIC_PAIRING_FORBIDDEN", self.module)
+        self.assertIn("Invoke-SasBluetoothSavedDevice", self.module)
+
+    def test_fault_eligibility_and_debounce(self):
+        for required in ("$Endpoint.Paired -eq $true", "$Endpoint.Present -eq $true",
+                         "$Endpoint.Connected -eq $false", "ConsecutiveSamples -lt 2",
+                         "NEEDS_SECOND_OBSERVATION", "HOST_SERVICE_NEEDS_EXPLICIT_REPAIR"):
+            with self.subTest(required=required):
+                self.assertIn(required, self.module)
+
+    def test_bounded_retries_survive_monitor_restart(self):
+        for required in ("attempts-", "Get-SasBluetoothAutoRecentAttempts",
+                         "HOURLY_RETRY_BUDGET_EXHAUSTED", "COOLDOWN_ACTIVE",
+                         "Write-SasBluetoothAutoRecord", "TotalSeconds -lt 300"):
+            with self.subTest(required=required):
+                self.assertTrue(
+                    required in self.module or
+                    (required == "TotalSeconds -lt 300" and "SecondsSinceLastAttempt -lt 300" in self.module)
+                )
+
+    def test_user_session_and_task_ownership(self):
+        for required in ("INTERACTIVE_USER_PROFILE_REQUIRED", "INTERACTIVE_USER_REQUIRED_NO_SYSTEM_TASK",
+                         "New-ScheduledTaskTrigger -AtLogOn", "New-ScheduledTaskPrincipal",
+                         "-RunLevel Limited", "-MultipleInstances IgnoreNew",
+                         "Test-SasBluetoothAutoTaskOwnership", "EXISTING_BLUETOOTH_GUARD_REQUIRES_RECONCILIATION",
+                         "Unregister-ScheduledTask"):
+            with self.subTest(required=required):
+                self.assertIn(required, self.module)
+
+    def test_sealed_release_required_without_overwriting_older_bundle_formats(self):
+        self.assertIn("AUTO_INSTALL_REQUIRES_APPROVED_SEALED_BUNDLE", self.module)
+        self.assertIn("Test-SasBluetoothBundle", self.module)
+        self.assertIn("SasBluetoothAutoReconnect.psm1", self.bundler)
+        self.assertIn("sas-bluetooth-bundle/v3", self.bundler)
+        for schema in ("sas-bluetooth-bundle/v1", "sas-bluetooth-bundle/v2", "sas-bluetooth-bundle/v3"):
+            self.assertIn(schema, self.runtime)
+
+    def test_no_implicit_task_install_or_hidden_driver_mutation(self):
+        self.assertIn("if ($Command -in 'auto-install','auto-remove','auto-status')", self.module)
+        self.assertIn("DriverReset=$false", self.module)
+        self.assertIn("PhysicalAcceptance='UNKNOWN'", self.module)
+        self.assertIn("ServicePolicyChanged=$false", self.module)
+
+
+@unittest.skipUnless(os.name == "nt", "Native Windows PowerShell 5.1 proof requires Windows")
+class WindowsPowerShellPolicy(unittest.TestCase):
+    def test_real_module_executes_negative_and_positive_policy_cases(self):
+        script = r"""
+param([string]$ModulePath)
+Import-Module -Name $ModulePath -Force -ErrorAction Stop
+$id = 'BTHLE\DEV_EXACT_SAVED'
+$base = [pscustomobject]@{ DeviceId=$id;Paired=$true;Present=$true;Connected=$false }
+$missing = [pscustomobject]@{ DeviceId='OTHER';Paired=$true;Present=$true;Connected=$false }
+$off = [pscustomobject]@{ DeviceId=$id;Paired=$true;Present=$false;Connected=$false }
+$unpaired = [pscustomobject]@{ DeviceId=$id;Paired=$false;Present=$true;Connected=$false }
+$unknown = [pscustomobject]@{ DeviceId=$id;Paired=$true;Present=$true;Connected=$null }
+$connected = [pscustomobject]@{ DeviceId=$id;Paired=$true;Present=$true;Connected=$true }
+@(
+    (Get-SasBluetoothAutoDisposition $base $id 1 0 9999),
+    (Get-SasBluetoothAutoDisposition $base $id 2 0 9999),
+    (Get-SasBluetoothAutoDisposition $base $id 2 2 9999),
+    (Get-SasBluetoothAutoDisposition $base $id 2 1 120),
+    (Get-SasBluetoothAutoDisposition $missing $id 2 0 9999),
+    (Get-SasBluetoothAutoDisposition $off $id 2 0 9999),
+    (Get-SasBluetoothAutoDisposition $unpaired $id 2 0 9999),
+    (Get-SasBluetoothAutoDisposition $unknown $id 2 0 9999),
+    (Get-SasBluetoothAutoDisposition $connected $id 2 0 9999),
+    (Get-SasBluetoothAutoDisposition $null $id 2 0 9999)
+) | ConvertTo-Json -Compress
+"""
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-Command", "& { " + script + " } -ModulePath '" + str(MODULE).replace("'", "''") + "'"],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+        self.assertEqual([
+            "NEEDS_SECOND_OBSERVATION", "RECONNECT", "HOURLY_RETRY_BUDGET_EXHAUSTED",
+            "COOLDOWN_ACTIVE", "NOT_ELIGIBLE", "NOT_ELIGIBLE", "NOT_ELIGIBLE",
+            "NOT_ELIGIBLE", "NOT_ELIGIBLE", "NOT_ELIGIBLE"
+        ], json.loads(result.stdout))
+
+
+if __name__ == "__main__":
+    unittest.main()
