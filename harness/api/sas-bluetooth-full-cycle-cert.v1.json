@@ -1,0 +1,70 @@
+{
+  "schema_version": "sas.bluetooth-full-cycle-live-cert/v1",
+  "owner_repository": "EndeavorEverlasting/SysAdminSuite",
+  "owner_issue": 580,
+  "related_owners": [
+    581,
+    582,
+    564,
+    587,
+    590
+  ],
+  "entrypoint": "SasBluetooth.cmd",
+  "subcommand": "certify-full",
+  "commands": {
+    "read_only": "SasBluetooth.cmd certify-full -Action inspect -ExactName <EXACT_NAME> -BluetoothAddress <EXACT_12_HEX>",
+    "live": "SasBluetooth.cmd certify-full -Action execute -ExactName <EXACT_NAME> -BluetoothAddress <EXACT_12_HEX> -ApprovedCommit <EXACT_40_HEX>",
+    "audit": "python harness/api/sas_bluetooth_full_cycle_cert.py <PRIVATE_RESULT_JSON>"
+  },
+  "runtime": {
+    "platform": "WINDOWS_10_11_X64",
+    "user_context": "INTERACTIVE_USER_NOT_SESSION_0",
+    "powershell": "5.1",
+    "sdk": "PREPARED_HELPER_OR_WINDOWS_SDK",
+    "state": "SOURCE_CANDIDATE_NOT_INSTALLED"
+  },
+  "safety": {
+    "default": "INSPECT",
+    "source_freshness": "CLEAN_LOCAL_SHA_AND_INDEPENDENT_PROVIDER_READBACK_REQUIRED_FOR_ADMISSION",
+    "authorization": "SEPARATE_EXPLICIT_OPERATOR_APPROVAL_FOR_LIVE_UNPAIR_OR_CACHE_EVICTION",
+    "activation": "NO_SCHEDULED_UNATTENDED_REMOVAL",
+    "removal_scope": "ONLY_EXACT_DEVICE_AEP_AND_BACKED_UP_BTHPORT_DEVICES_MAC",
+    "protected": [
+      "OTHER_PAIRED_DEVICES",
+      "HID_MOUSE",
+      "PRINT_SCREEN_SETTING",
+      "BTHPORT_RENDER_RECORD",
+      "RADIO_DRIVER",
+      "UAC_ACL",
+      "OTHER_BLUETOOTH_KEYS"
+    ],
+    "watcher": "BLOCK_WHILE_ENABLED",
+    "unknown_effect": "RECONCILE_BEFORE_RETRY"
+  },
+  "implementation": {
+    "winrt_unpair": "SasBluetoothPairing.UnpairExactClassic",
+    "winrt_discovery": "SasBluetoothPairing.DiscoverFreshExactClassic",
+    "winrt_pair": "SasBluetoothPairing.PairFreshExactClassic",
+    "host_runner": "scripts/Invoke-SasBluetoothFullLifecycleCert.ps1",
+    "receipt_auditor": "harness/api/sas_bluetooth_full_cycle_cert.py",
+    "source_tests": "Tests/survey/test_bluetooth_full_cycle_cert.py",
+    "native_ci": ".github/workflows/bluetooth-full-cycle-cert.yml",
+    "field_plan": "docs/plans/bluetooth-complete-classic-recovery-live-cert-20261210.plan.md"
+  },
+  "distinct_acceptance": [
+    "EXACT_TARGET_IDENTITY",
+    "NATIVE_UNPAIR_EXECUTED_IF_CURRENTLY_PAIRED",
+    "ASSOCIATION_ABSENCE_READBACK",
+    "EXACT_CACHE_BACKUP_VERIFIED",
+    "STILL_PRESENT_EXACT_CACHE_EVICTED_IF_NEEDED",
+    "FRESH_EXACT_UNPAIRED_CLASSIC_DISCOVERY",
+    "CONFIRMONLY_FRESH_PAIR",
+    "FINAL_NATIVE_PAIRING_READBACK",
+    "AUDIO_ENDPOINT_CANDIDATE",
+    "PROTECTED_INPUT_PRESERVED",
+    "INDEPENDENT_HOST_ORIGIN",
+    "PHYSICAL_AUDIBLE_CONFIRMATION"
+  ],
+  "proof_ceiling": "SOURCE_ONLY_UNTIL_NATIVE_HOST_RUN_AND_INDEPENDENT_AUDIO_WITNESS",
+  "adoption": "RECONCILE_WITH_OPEN_PR_591_AND_589_BEFORE_SHARED_REGISTRY_OR_SEALED_BUNDLE_MODIFICATION"
+}
