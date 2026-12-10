@@ -79,6 +79,18 @@ class BluetoothDecisionTests(unittest.TestCase):
         self.assertEqual(decide(snapshot(working_input_preserved="UNKNOWN"))["next_action"], "HOLD_OTHER_INPUT")
         self.assertEqual(decide(snapshot(radio_healthy="UNKNOWN"))["next_action"], "TRACE_RADIO")
 
+    def test_confirmed_remove_not_replayed_when_association_still_present(self):
+        s = snapshot(reconnect_attempts=2, association_fault_verified="YES",
+                     last_action="REMOVE", last_effect="CONFIRMED", effect_readback_ref="d" * 64)
+        s["authorization"]["actions"].append("remove")
+        self.assertEqual(decide(s)["next_action"], "RECONCILE_ASSOCIATION_REMOVAL")
+
+    def test_confirmed_pair_not_replayed_when_saved_state_is_absent(self):
+        s = snapshot(pairing_saved="NO", last_action="PAIR", last_effect="CONFIRMED",
+                     effect_readback_ref="d" * 64)
+        s["authorization"]["actions"].append("pair")
+        self.assertEqual(decide(s)["next_action"], "RECONCILE_PAIRING")
+
     def test_unknown_effect_never_replayed(self):
         d = decide(snapshot(last_action="RECONNECT", last_effect="UNKNOWN"))
         self.assertEqual(d["next_action"], "RECONCILE_LAST_EFFECT")
