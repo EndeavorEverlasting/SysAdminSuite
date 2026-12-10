@@ -10,6 +10,7 @@ on:
       - 'harness/api/sas_host_adapter.py'
       - 'scripts/Get-SasHostEvidence.ps1'
       - 'Tests/survey/test_sas_host_adapter.py'
+      - 'Tests/survey/test_sas_windows_host_live.py'
       - 'Tests/survey/test_sas_agent_tool_eval.py'
       - 'docs/plans/eighth-gear-local-agent-tools-20261209.plan.md'
       - 'harness/mcp/sas_agent_tools_server.py'
@@ -111,4 +112,11 @@ jobs:
               throw "WINDOWS_OBSERVATION_CONTRACT_INVALID:$domain"
             }
             Write-Output "WINDOWS_RUNNER_READ_ONLY_OS_OBSERVED:$domain count=$($observed.record_count)"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Live Windows native MCP transport, private receipt and source readback (runner only)
+        shell: powershell
+        run: python Tests/survey/test_sas_windows_host_live.py
           }
