@@ -168,7 +168,7 @@ def main(argv=None):
         if len(payload) > 4096:
             raise EvidenceError("OVERSIZED_REQUEST")
         decision = decide(json.loads(payload), _events(_root(args.finding_root)))
-    except (EvidenceError, OSError, ValueError, TypeError):
+    except (EvidenceError, OSError, ValueError, TypeError, RecursionError):
         decision = "EVIDENCE_INVALID"  # Never echo private paths, events, IDs, or exceptions.
     print(json.dumps({"schema_version": "sas-attempt-admission-result/v1", "decision": decision}, sort_keys=True))
     return 0 if decision == "ADMIT_READ_ONLY" else 2
