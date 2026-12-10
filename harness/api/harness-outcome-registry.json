@@ -11,6 +11,41 @@
   },
   "contracts": [
     {
+      "command_id": "sas-agent-tool-eval",
+      "success_outcome": "artifact_created",
+      "success_artifact_id": "sas-agent-tool-eval-result",
+      "terminal_goals": [
+        "validate",
+        "artifact",
+        "capabilities"
+      ],
+      "continuations": [],
+      "failure_outcome": "blocked_with_actionable_gate"
+    },
+    {
+      "command_id": "sas-agent-tool-benchmark",
+      "success_outcome": "artifact_created",
+      "success_artifact_id": "sas-agent-tool-benchmark-result",
+      "terminal_goals": [
+        "benchmark",
+        "artifact",
+        "diagnose"
+      ],
+      "continuations": [],
+      "failure_outcome": "blocked_with_actionable_gate"
+    },
+    {
+      "command_id": "sas-agent-local-readiness",
+      "success_outcome": "artifact_created",
+      "success_artifact_id": "sas-agent-local-readiness-result",
+      "terminal_goals": [
+        "readiness",
+        "artifact"
+      ],
+      "continuations": [],
+      "failure_outcome": "blocked_with_actionable_gate"
+    },
+    {
       "command_id": "dock-incident-capture",
       "success_outcome": "artifact_created",
       "success_artifact_id": "dock-incident-capture-receipt",

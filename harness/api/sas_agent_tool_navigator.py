@@ -40,6 +40,13 @@ REGISTRIES = {
 }
 VALIDATOR_REGISTRY = "harness/api/harness-validator-registry.json"
 MAX_TOOL_OUTPUT = 1_000_000
+# Existing MCP server delegates these local-read-only operations to their
+# exact registered API implementations; they are not generic shell executors.
+LOCAL_MCP_TOOLS = {
+    "sas-agent-tool-eval": "sas_tools_evaluate",
+    "sas-agent-tool-benchmark": "sas_tools_benchmark",
+    "sas-agent-local-readiness": "sas_local_readiness",
+}
 
 
 class NavigatorError(Exception):
@@ -105,6 +112,7 @@ def _descriptor(cmd: dict, outcomes: dict) -> dict:
     artifact = next((c.get("success_artifact_id") for c in outcomes.get("contracts", [])
                      if c.get("command_id") == tool_id), None)
     executable = tool_id in SAFE_EXECUTORS
+    mcp_local = tool_id in LOCAL_MCP_TOOLS
     return {
         "tool_id": tool_id,
         "command_id": tool_id,
@@ -113,8 +121,11 @@ def _descriptor(cmd: dict, outcomes: dict) -> dict:
         "network_required": cmd.get("network"),
         "registered_command": cmd.get("command"),
         "artifact_id": artifact,
-        "capability": "EXECUTABLE_OFFLINE" if executable else "DELEGATE_TO_EXISTING_WORKFLOW",
-        "requires_host_admission": not executable,
+        "capability": ("EXECUTABLE_OFFLINE" if executable else
+                       "EXECUTABLE_LOCAL_MCP_READ_ONLY" if mcp_local else
+                       "DELEGATE_TO_EXISTING_WORKFLOW"),
+        "mcp_tool": LOCAL_MCP_TOOLS.get(tool_id),
+        "requires_host_admission": not (executable or mcp_local),
     }
 
 

@@ -202,7 +202,8 @@ def test_local_mcp_catalog_only_exposes_allowed_apis():
     assert (ROOT / "harness/mcp/sas_agent_tools_server.py").is_file()
     assert set(native["allowed_apis"]) == {
         "agent_tools.discover", "agent_tools.describe",
-        "agent_tools.admit", "agent_tools.verify", "agent_tools.run_offline"
+        "agent_tools.admit", "agent_tools.verify", "agent_tools.run_offline",
+        "agent_tools.evaluate", "agent_tools.benchmark", "agent_tools.readiness"
     }
 
     for server in servers:

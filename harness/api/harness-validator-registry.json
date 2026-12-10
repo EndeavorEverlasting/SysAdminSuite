@@ -8,6 +8,25 @@
   },
   "validators": [
     {
+      "id": "sas-agent-tool-evaluation-contracts",
+      "category": "harness",
+      "platform": "python3",
+      "command": "python Tests/survey/test_sas_agent_tool_eval.py",
+      "blocking": true,
+      "scope": [
+        "harness/api/sas_agent_tool_eval.py",
+        "Tests/survey/test_sas_agent_tool_eval.py",
+        "harness/mcp/sas_agent_tools_server.py",
+        "mcp/local/servers.json",
+        "harness/api/sas-harness-api.json",
+        "harness/api/harness-command-registry.json",
+        "harness/api/harness-outcome-registry.json",
+        "harness/api/harness-artifact-registry.json",
+        ".github/workflows/sas-finding-continuity.yml"
+      ],
+      "proof": "Actual local Python/MCP registered tool coverage, read-only readiness, observed bounded p50/p95/p99 and exact no-mutation/negative controls; physical Bluetooth/actor proof not included."
+    },
+    {
       "id": "sas-native-agent-mcp-contracts",
       "category": "harness",
       "platform": "python3",

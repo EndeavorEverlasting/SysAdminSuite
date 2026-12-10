@@ -8,6 +8,33 @@
   },
   "artifacts": [
     {
+      "id": "sas-agent-tool-eval-result",
+      "path": "console JSON returned by harness/api/sas_agent_tool_eval.py evaluate",
+      "generator": "sas_tools_evaluate MCP or python -m harness.api.sas_agent_tool_eval evaluate",
+      "format": "json",
+      "tracked": false,
+      "contains_live_data": false,
+      "purpose": "Measured source registry domain/command completeness, negative tool gates and actual pass/fail denominator."
+    },
+    {
+      "id": "sas-agent-tool-benchmark-result",
+      "path": "console JSON returned by harness/api/sas_agent_tool_eval.py benchmark",
+      "generator": "sas_tools_benchmark MCP or python -m harness.api.sas_agent_tool_eval benchmark",
+      "format": "json",
+      "tracked": false,
+      "contains_live_data": false,
+      "purpose": "Actual read-only p50/p95/p99 Python latency for exact native discovery operations, not host proof."
+    },
+    {
+      "id": "sas-agent-local-readiness-result",
+      "path": "console JSON returned by harness/api/sas_agent_tool_eval.py readiness",
+      "generator": "sas_local_readiness MCP or python -m harness.api.sas_agent_tool_eval readiness",
+      "format": "json",
+      "tracked": false,
+      "contains_live_data": false,
+      "purpose": "Read-only Python/PowerShell project adapter and front-door file availability, not device or user identity proof."
+    },
+    {
       "id": "dock-incident-capture-receipt",
       "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/Dock/<capture-id>.json",
       "generator": "Capture-DockIncident.cmd",
