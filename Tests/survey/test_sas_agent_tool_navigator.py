@@ -156,7 +156,7 @@ class NavigatorTests(unittest.TestCase):
                             "measurements": {"attempt_v1": {
                                 "schema_version": "sas-attempt-evidence/v1",
                                 "incident_id": "incident.0001",
-                                "action_id": "scan.bluetooth",
+                                "action_id": "tool.harness-validate",
                                 "preconditions_sha256": "a" * 64,
                                 "outcome": "EXHAUSTED"
                             }}}
@@ -165,7 +165,7 @@ class NavigatorTests(unittest.TestCase):
             request = {
                 "schema_version": "sas-attempt-admission-request/v1",
                 "incident_id": "incident.0001",
-                "action_id": "scan.bluetooth",
+                "action_id": "tool.harness-validate",
                 "preconditions_sha256": "a" * 64,
                 "effect": "READ_ONLY",
                 "history_policy": "REQUIRE_PRIOR_EVIDENCE",
