@@ -178,6 +178,8 @@ class NavigatorTests(unittest.TestCase):
             self.assertFalse(result["permission_to_mutate"])
             with self.assertRaisesRegex(navigator.NavigatorError, "REPLAY_ADMISSION_BLOCK_REPLAY"):
                 navigator.run("harness-validate", finding_root=str(root), admission_request=str(path))
+            with self.assertRaisesRegex(navigator.NavigatorError, "REPLAY_TOOL_IDENTITY_MISMATCH"):
+                navigator.run("harness-outcome-validate", finding_root=str(root), admission_request=str(path))
             self.assertEqual(len(list((root / "private").glob("*.json"))), 1)
 
     def test_cli_is_machine_readable_and_unknown_tool_blocked(self):
