@@ -43,6 +43,13 @@ class BluetoothDecisionTests(unittest.TestCase):
         approved["authorization"]["actions"].append("remove")
         self.assertEqual(decide(approved)["next_action"], "REMOVE_EXACT_ASSOCIATION")
 
+    def test_unknown_transport_must_be_observed_even_after_reconnect_exhaustion(self):
+        s = snapshot(transport_connected="UNKNOWN", reconnect_attempts=4, association_fault_verified="YES")
+        s["authorization"]["actions"].append("remove")
+        d = decide(s)
+        self.assertEqual(d["next_action"], "INSPECT_TRANSPORT")
+        self.assertNotEqual(d["next_action"], "REMOVE_EXACT_ASSOCIATION")
+
     def test_removed_requires_new_advertisement_then_pair_grant(self):
         d = decide(snapshot(pairing_saved="NO", windows_advertisement="NO"))
         self.assertEqual(d["next_action"], "DISCOVER_EXACT_TARGET")
