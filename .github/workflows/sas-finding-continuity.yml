@@ -120,4 +120,3 @@ jobs:
       - name: Live Windows native MCP transport, private receipt and source readback (runner only)
         shell: powershell
         run: python Tests/survey/test_sas_windows_host_live.py
-          }
