@@ -1,0 +1,99 @@
+{
+  "schema_version": "sas.feature-atlas/v1",
+  "contract_version": "1.0.0",
+  "repository": "EndeavorEverlasting/SysAdminSuite",
+  "platforms": [
+    {
+      "id": "chatgpt-linux",
+      "harness": "chatgpt",
+      "runtime": "linux-python",
+      "label": "ChatGPT isolated source runtime"
+    },
+    {
+      "id": "github-windows-runner",
+      "harness": "github-actions",
+      "runtime": "windows-2025",
+      "label": "GitHub ephemeral Windows"
+    },
+    {
+      "id": "local-windows-host",
+      "harness": "sysadminsuite-local-agent",
+      "runtime": "windows-interactive",
+      "label": "Operator Windows host"
+    }
+  ],
+  "features": [
+    {
+      "id": "bluetooth.saved-device-inventory",
+      "name": "Previously paired Bluetooth device inventory",
+      "issue_url": "https://github.com/EndeavorEverlasting/SysAdminSuite/issues/580",
+      "source_path": "harness/api/sas_host_adapter.py",
+      "acceptance": "READ_ONLY_OBSERVATION",
+      "applicability": {
+        "chatgpt-linux": "NOT_APPLICABLE",
+        "github-windows-runner": "UNKNOWN",
+        "local-windows-host": "APPLICABLE"
+      }
+    },
+    {
+      "id": "windows.services-readonly",
+      "name": "Windows Services read-only snapshot",
+      "issue_url": "https://github.com/EndeavorEverlasting/SysAdminSuite/issues/587",
+      "source_path": "scripts/Get-SasHostEvidence.ps1",
+      "acceptance": "READ_ONLY_OBSERVATION",
+      "applicability": {
+        "chatgpt-linux": "NOT_APPLICABLE",
+        "github-windows-runner": "APPLICABLE",
+        "local-windows-host": "APPLICABLE"
+      }
+    },
+    {
+      "id": "intel.driver-inventory",
+      "name": "Installed Intel driver inventory",
+      "issue_url": "https://github.com/EndeavorEverlasting/SysAdminSuite/issues/580",
+      "source_path": "scripts/Get-SasHostEvidence.ps1",
+      "acceptance": "READ_ONLY_OBSERVATION",
+      "applicability": {
+        "chatgpt-linux": "NOT_APPLICABLE",
+        "github-windows-runner": "APPLICABLE",
+        "local-windows-host": "APPLICABLE"
+      }
+    },
+    {
+      "id": "mcp.local-stdio-navigation",
+      "name": "Registered local MCP stdio discovery and execution",
+      "issue_url": "https://github.com/EndeavorEverlasting/SysAdminSuite/issues/585",
+      "source_path": "harness/mcp/sas_agent_tools_server.py",
+      "acceptance": "MCP_LIFECYCLE",
+      "applicability": {
+        "chatgpt-linux": "APPLICABLE",
+        "github-windows-runner": "APPLICABLE",
+        "local-windows-host": "APPLICABLE"
+      }
+    },
+    {
+      "id": "receipt.private-roundtrip",
+      "name": "Private finding SHA-256 event and output readback",
+      "issue_url": "https://github.com/EndeavorEverlasting/SysAdminSuite/issues/587",
+      "source_path": "harness/api/sas_agent_tool_navigator.py",
+      "acceptance": "MCP_LIFECYCLE",
+      "applicability": {
+        "chatgpt-linux": "APPLICABLE",
+        "github-windows-runner": "APPLICABLE",
+        "local-windows-host": "APPLICABLE"
+      }
+    },
+    {
+      "id": "bluetooth.physical-audio",
+      "name": "Speaker audio physical acceptance",
+      "issue_url": "https://github.com/EndeavorEverlasting/SysAdminSuite/issues/580",
+      "source_path": "docs/field/BLUETOOTH-PERIPHERAL-RECOVERY.md",
+      "acceptance": "PHYSICAL_AUDIO",
+      "applicability": {
+        "chatgpt-linux": "NOT_APPLICABLE",
+        "github-windows-runner": "NOT_APPLICABLE",
+        "local-windows-host": "APPLICABLE"
+      }
+    }
+  ]
+}
