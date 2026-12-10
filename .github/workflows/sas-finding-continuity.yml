@@ -43,6 +43,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Certify exact checkout SHA before running tests
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_HEAD" || { echo "EXACT_HEAD_CHECKOUT_MISMATCH"; exit 2; }
+          echo "EXACT_SOURCE_HEAD_VERIFIED=$actual"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -61,6 +72,17 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Certify exact checkout SHA before running tests
+        shell: bash
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_HEAD" || { echo "EXACT_HEAD_CHECKOUT_MISMATCH"; exit 2; }
+          echo "EXACT_SOURCE_HEAD_VERIFIED=$actual"
       - name: Parse PowerShell 5.1 source without host device probes
         shell: powershell
         run: |
