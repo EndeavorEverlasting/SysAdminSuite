@@ -99,9 +99,9 @@ try {
     }
     # A current reconnect watcher can race unpair. Never stop it silently.
     $active=@(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object {
-        $_.TaskName -eq 'SysAdminSuite SineAudio Reconnect' -and $_.State -eq 'Running'
+        $_.TaskName -like 'SysAdminSuite*Reconnect*' -and $_.State -ne 'Disabled'
     })
-    if ($active.Count) {throw 'ACTIVE_RECONNECT_WATCHER_MUST_BE_COORDINATED'}
+    if ($active.Count) {throw 'ENABLED_RECONNECT_WATCHER_MUST_BE_COORDINATED'}
     if ($null -eq $beforeTarget -and -not $cacheBefore) {
         throw 'NO_VERIFIED_TARGET_OR_STALE_PEER_CACHE'
     }
