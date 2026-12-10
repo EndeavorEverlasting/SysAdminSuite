@@ -64,3 +64,12 @@ A portable Python unit test or GitHub commit demonstrates **source validation**,
 ## Exit criteria
 
 Do not merge this source simply because an unrelated watcher passes. Preserve the parent work through independent exact-head code review, Windows-native compile/fixture smoke, dependency reconciliation with PR #591, approved merge and main readback. Host-specific effects remain unproved until they actually occur. Genuine external/safety/approval HOLD is scoped to its dependent gate; safe independent tests and documentation can still progress.
+
+## After live certification: graduate repair into the existing watcher, not a second daemon
+
+The live tool is intentionally **on-demand certification**; it does not yet convert full association repair into an unattended recurring Windows service. After a real exact-device full-cycle PASS, evolve the existing #564/#591 one-target guard and #581 decision model, preserving their owners, cooldowns, loop prevention, and private receipts. Its two paths must be distinct:
+
+- `SAVED_PAIRED_DISCONNECTED` → existing bounded A2DP/transport reconnect, no pairing deletion.
+- `EXACT_STALE_ASSOCIATION_VERIFIED` → only an **already-authorized, time-/run-/target-scoped** full repair capability may follow unpair → backed-up exact peer-cache removal if residual → native inquiry → fresh pair → audio verification. Missing/revoked grant, unsupported pairing ceremony, ambiguous identity, repeated timeout, healthy working input at risk or unknown effect ⇒ hold the destructive gate, preserve independent read-only diagnostics and surface the exact reason.
+
+Do not accept a ChatGPT instruction, environment variable, agent-authored JSON, command-line flag or console text as cryptographically authenticated continuing authority to destroy future pairings. A future resident auto-repair grant requires its own installed, operator-approved trust/expiry/revocation contract; this source PR deliberately does **not** mint that privilege. Require real natural-recurrence/controlled-effect tests, repeat count and cooldown metrics, feature-specific Atlas qualification and authenticated recovery receipts before activation. Thus source-tested live-cert tooling is not a claim that the broader always-on repair product is already installed.
