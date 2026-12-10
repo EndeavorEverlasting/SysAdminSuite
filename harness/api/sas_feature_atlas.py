@@ -126,7 +126,8 @@ def _validated_manifest(manifest: dict) -> tuple[list[dict], list[dict]]:
 
 def project(manifest: dict, observations: list[dict] | None = None, *,
             source_sha: str | None = None,
-            trusted_verified_refs: frozenset[str] = frozenset()) -> dict:
+            trusted_verified_refs: frozenset[str] = frozenset(),
+            trusted_source_merges: dict[str, dict] | None = None) -> dict:
     """No provider/source/host trust is inferred from an input JSON label."""
     platforms, features = _validated_manifest(manifest)
     if source_sha is not None and not _sha(source_sha):
@@ -138,6 +139,21 @@ def project(manifest: dict, observations: list[dict] | None = None, *,
     if not isinstance(observations, list) or len(observations) > 1000:
         raise AtlasError("ATLAS_OBSERVATIONS_INVALID")
     known = {f["id"]: f for f in features}
+    merged_sources = {}
+    source_merges = {} if trusted_source_merges is None else trusted_source_merges
+    if not isinstance(source_merges, dict):
+        raise AtlasError("ATLAS_MERGE_ATTESTATIONS_INVALID")
+    for fid, record in source_merges.items():
+        if fid not in known or not isinstance(record, dict) or set(record) != {
+            "candidate_sha", "merge_commit_sha", "provider_ref",
+            "merged", "main_readback_verified"
+        } or not _sha(record["candidate_sha"]) or not _sha(record["merge_commit_sha"])                 or not _proof(record["provider_ref"])                 or type(record["merged"]) is not bool                 or type(record["main_readback_verified"]) is not bool:
+            raise AtlasError("ATLAS_PROVIDER_MERGE_INVALID")
+        if (source_sha == record["candidate_sha"]
+                and record["merged"] is True
+                and record["main_readback_verified"] is True
+                and record["provider_ref"] in trusted_verified_refs):
+            merged_sources[fid] = record
     platform_ids = {p["id"] for p in platforms}
     cells = {}
     seen = set()
@@ -180,10 +196,22 @@ def project(manifest: dict, observations: list[dict] | None = None, *,
         }
     rows = []
     for feature in features:
-        row = {"id": feature["id"], "name": feature["name"],
+        fid = feature["id"]
+        supported_test = any(c.get("evidence_admission") == "QUALIFIED"
+                             and c.get("effective_stage") in ("SOURCE_TESTED", "NATIVE_TESTED",
+                                                               "INSTALLED", "LIVE_CERTIFIED")
+                             for (candidate_id, _), c in cells.items() if candidate_id == fid)
+        source_state = ("MERGED_READBACK" if fid in merged_sources
+                        else "SOURCE_TESTED" if supported_test
+                        else "CANDIDATE_NOT_MERGED_ATTESTED")
+        row = {"id": fid, "name": feature["name"],
                "issue_url": feature["issue_url"], "source_path": feature["source_path"],
                "acceptance": feature["acceptance"],
-               "source_state": "CANDIDATE_NOT_MERGED_ATTESTED",
+               "source_state": source_state,
+               "source_merge_commit_sha": (merged_sources[fid]["merge_commit_sha"]
+                                           if fid in merged_sources else None),
+               "source_merge_provider_ref": (merged_sources[fid]["provider_ref"]
+                                            if fid in merged_sources else None),
                "platforms": []}
         for platform in platforms:
             pid = platform["id"]
@@ -212,7 +240,8 @@ def project(manifest: dict, observations: list[dict] | None = None, *,
     return {"schema_version": VIEW_SCHEMA, "contract_version": manifest["contract_version"],
             "repository": manifest["repository"],
             "source_revision": source_sha, "source_revision_proof": "LOCAL_GIT_NOT_REMOTE_VERIFIED",
-            "source_merged_readback": False, "host_or_provider_authenticated_by_cli": False,
+            "source_merged_readback": all(row["source_state"] == "MERGED_READBACK" for row in rows),
+            "host_or_provider_authenticated_by_cli": False,
             "features": rows, "coverage": coverage, "feature_count": len(rows),
             "observation_count": len(observations),
             "other_platforms_required_for_source_merge": False}

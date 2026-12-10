@@ -74,6 +74,32 @@ class AtlasTests(unittest.TestCase):
                 self.assertEqual(next(c for r in view["features"] if r["id"] == "windows.services-readonly"
                                        for c in r["platforms"] if c["platform_id"] == "github-windows-runner")["effective_stage"], None)
 
+    def test_independently_attested_source_merge_does_not_install_any_host(self):
+        ref = "https://github.com/EndeavorEverlasting/SysAdminSuite/pull/589"
+        merge = {"candidate_sha": SHA, "merge_commit_sha": "c" * 40,
+                 "provider_ref": ref, "merged": True, "main_readback_verified": True}
+        data = atlas.project(self.manifest, source_sha=SHA,
+                             trusted_verified_refs=frozenset({ref}),
+                             trusted_source_merges={"windows.services-readonly": merge})
+        source = next(f for f in data["features"] if f["id"] == "windows.services-readonly")
+        self.assertEqual(source["source_state"], "MERGED_READBACK")
+        self.assertEqual(source["source_merge_commit_sha"], "c" * 40)
+        self.assertFalse(data["source_merged_readback"])
+        self.assertTrue(all(c["effective_stage"] is None for c in source["platforms"]))
+
+    def test_unverified_merge_claim_and_stale_source_never_promote(self):
+        ref = "https://github.com/EndeavorEverlasting/SysAdminSuite/pull/589"
+        record = {"candidate_sha": SHA, "merge_commit_sha": "c" * 40,
+                  "provider_ref": ref, "merged": True, "main_readback_verified": True}
+        for evidence, head in ((frozenset(), SHA),
+                               (frozenset({ref}), WRONG)):
+            with self.subTest(head=head, evidence=evidence):
+                view = atlas.project(self.manifest, source_sha=head,
+                    trusted_verified_refs=evidence,
+                    trusted_source_merges={"intel.driver-inventory": record})
+                feature = next(f for f in view["features"] if f["id"] == "intel.driver-inventory")
+                self.assertNotEqual(feature["source_state"], "MERGED_READBACK")
+
     def test_spoofed_physical_audio_rejected_without_original_witness(self):
         item = sample("bluetooth.physical-audio", "local-windows-host",
                       stage="LIVE_CERTIFIED", qualification=atlas.TRUSTED, runtime_observed=True)
