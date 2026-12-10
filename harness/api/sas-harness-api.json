@@ -17,6 +17,33 @@
   ],
   "operations": [
     {
+      "id": "agent_tools.inspect_host",
+      "summary": "Local Windows read-only Bluetooth, Services and Intel driver metadata via exact fixed adapter with source HEAD and existing private findings.",
+      "mode": "local_read",
+      "network_activity": false,
+      "target_mutation": false,
+      "inputs": [
+        "domain:bluetooth|windows-services|intel-drivers",
+        "expected_source_head:current_local_git_head",
+        "Windows PowerShell and current local checkout"
+      ],
+      "outputs": [
+        "opaque_private_event_id",
+        "sanitized_count_and_source_status"
+      ],
+      "guardrails": [
+        "Windows_host_only",
+        "Exact_local_source_head_match",
+        "No_remote_host_probe",
+        "No_driver_install_or_uninstall",
+        "No_service_start_stop_or_reconfigure",
+        "No_pairing_or_power_mutation",
+        "No_raw_host_identifiers_in_MCP_response",
+        "Local_hash_is_not_authenticated_actor",
+        "Physical_audio_not_proven"
+      ]
+    },
+    {
       "id": "agent_tools.evaluate",
       "summary": "Run exact offline tool-registry completeness, tool authority, negative-selection and domain-coverage evaluation.",
       "mode": "local_read",
