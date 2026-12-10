@@ -3,6 +3,24 @@
   "repository": "EndeavorEverlasting/SysAdminSuite",
   "commands": [
     {
+      "id": "dock-incident-capture",
+      "kind": "run",
+      "command": "Capture-DockIncident.cmd",
+      "source_of_truth": "scripts/Open-SasDockIncident.ps1",
+      "mutation": "local_runtime",
+      "network": true,
+      "purpose": "Canonical Windows read-only dock hardware/event capture; performs protected repo freshness and network-intent transitions. Host-only capability, not offline auto-executable."
+    },
+    {
+      "id": "printer-field-incident",
+      "kind": "run",
+      "command": "Report-NorthwellPrinter-Issue.cmd",
+      "source_of_truth": "scripts/Invoke-SasPrinterFieldIncident.ps1",
+      "mutation": "local_runtime",
+      "network": false,
+      "purpose": "Existing Windows read-only printer incident intake with technician-private evidence, canonical field approval and checkout gates. Host-only capability."
+    },
+    {
       "id": "sas-agent-tool-navigator",
       "kind": "run",
       "command": "python harness/api/sas_agent_tool_navigator.py discover --domain all",
