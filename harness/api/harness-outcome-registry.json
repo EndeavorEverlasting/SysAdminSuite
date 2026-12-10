@@ -11,6 +11,28 @@
   },
   "contracts": [
     {
+      "command_id": "dock-incident-capture",
+      "success_outcome": "artifact_created",
+      "success_artifact_id": "dock-incident-capture-receipt",
+      "terminal_goals": [
+        "diagnose",
+        "artifact"
+      ],
+      "continuations": [],
+      "failure_outcome": "blocked_with_actionable_gate"
+    },
+    {
+      "command_id": "printer-field-incident",
+      "success_outcome": "artifact_created",
+      "success_artifact_id": "printer-field-incident-receipt",
+      "terminal_goals": [
+        "diagnose",
+        "artifact"
+      ],
+      "continuations": [],
+      "failure_outcome": "blocked_with_actionable_gate"
+    },
+    {
       "command_id": "sas-agent-tool-navigator",
       "success_outcome": "artifact_created",
       "success_artifact_id": "sas-agent-tool-catalog",
