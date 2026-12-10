@@ -13,6 +13,7 @@ from typing import Any
 
 from harness.api import sas_agent_tool_navigator as navigator
 from harness.api import sas_agent_tool_eval as tool_eval
+from harness.api import sas_host_adapter as host_adapter
 
 PROTOCOL_VERSION = "2025-11-25"
 MAX_MESSAGE_BYTES = 65_536
@@ -85,6 +86,18 @@ TOOLS = (
         "inputSchema": {"type": "object", "additionalProperties": False, "properties": {}},
     },
     {
+        "name": "sas_host_inspect",
+        "description": "On an admitted Windows checkout, inspect Bluetooth, Windows Services or Intel drivers without mutation; raw output stays in existing private findings. Requires exact local Git HEAD.",
+        "inputSchema": {
+            "type": "object", "additionalProperties": False,
+            "properties": {
+                "domain": {"type": "string", "enum": ["bluetooth", "windows-services", "intel-drivers"]},
+                "expected_source_head": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+            },
+            "required": ["domain", "expected_source_head"],
+        },
+    },
+    {
         "name": "sas_tool_run_offline",
         "description": "Run an exact reviewed registry-backed offline validator with private invocation provenance. Windows field tools are never executable here.",
         "inputSchema": {
@@ -108,6 +121,7 @@ PERMITTED_ARGS = {
     "sas_tools_evaluate": set(),
     "sas_tools_benchmark": {"iterations"},
     "sas_local_readiness": set(),
+    "sas_host_inspect": {"domain", "expected_source_head"},
     "sas_tool_run_offline": {"tool_id", "timeout_seconds", "finding_root", "request"},
 }
 REQUIRED_ARGS = {
@@ -118,6 +132,7 @@ REQUIRED_ARGS = {
     "sas_tools_evaluate": set(),
     "sas_tools_benchmark": set(),
     "sas_local_readiness": set(),
+    "sas_host_inspect": {"domain", "expected_source_head"},
     "sas_tool_run_offline": {"tool_id"},
 }
 
@@ -161,6 +176,10 @@ def _call(name: str, args: dict) -> dict:
         return tool_eval.benchmark(iterations)
     if name == "sas_local_readiness":
         return tool_eval.readiness()
+    if name == "sas_host_inspect":
+        domain = _string(args.get("domain"), "domain", required=True, max_length=30)
+        head = _string(args.get("expected_source_head"), "expected_source_head", required=True, max_length=40)
+        return host_adapter.inspect(domain, head)
     timeout = args.get("timeout_seconds", 90)
     if type(timeout) is not int or not 1 <= timeout <= 180:
         raise ValueError("INVALID_TIMEOUT")
@@ -217,7 +236,8 @@ def dispatch(raw: Any) -> dict | None:
         allowed_prefixes = ("INVALID_", "UNKNOWN_", "MISSING_", "NO_EXECUTOR_",
                             "SAFE_EXECUTOR_", "REPLAY_ADMISSION_", "CANONICAL_",
                             "COMMAND_", "OUTCOME_", "ROUTING_", "DUPLICATE_", "TIMEOUT_",
-                            "FINDING_", "UNRECOGNIZED_", "AMBIGUOUS_", "REPLAY_", "TRACKED_", "PROVENANCE_")
+                            "FINDING_", "UNRECOGNIZED_", "AMBIGUOUS_", "REPLAY_", "TRACKED_", "PROVENANCE_",
+                            "WINDOWS_", "SOURCE_HEAD_")
         if not reason.startswith(allowed_prefixes):
             reason = "TOOL_BLOCKED"
         return {"jsonrpc": "2.0", "id": mid,

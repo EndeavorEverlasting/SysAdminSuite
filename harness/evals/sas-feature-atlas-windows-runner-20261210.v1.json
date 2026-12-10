@@ -1,0 +1,53 @@
+{
+  "schema_version": "sas.feature-atlas-observations/v1",
+  "observations": [
+    {
+      "feature_id": "windows.services-readonly",
+      "platform_id": "github-windows-runner",
+      "stage": "NATIVE_TESTED",
+      "source_sha": "547a76d437ad4649266209a9a2f09d0eae513c39",
+      "evidence_ref": "https://github.com/EndeavorEverlasting/SysAdminSuite/actions/runs/48559624185",
+      "observed_at": "2026-12-10T13:45:08Z",
+      "qualification": "REPORTED_UNVERIFIED",
+      "executed": true,
+      "passed": true,
+      "runtime_observed": true
+    },
+    {
+      "feature_id": "intel.driver-inventory",
+      "platform_id": "github-windows-runner",
+      "stage": "NATIVE_TESTED",
+      "source_sha": "547a76d437ad4649266209a9a2f09d0eae513c39",
+      "evidence_ref": "https://github.com/EndeavorEverlasting/SysAdminSuite/actions/runs/48559624185",
+      "observed_at": "2026-12-10T13:45:08Z",
+      "qualification": "REPORTED_UNVERIFIED",
+      "executed": true,
+      "passed": true,
+      "runtime_observed": true
+    },
+    {
+      "feature_id": "mcp.local-stdio-navigation",
+      "platform_id": "github-windows-runner",
+      "stage": "NATIVE_TESTED",
+      "source_sha": "547a76d437ad4649266209a9a2f09d0eae513c39",
+      "evidence_ref": "https://github.com/EndeavorEverlasting/SysAdminSuite/actions/runs/48559624185",
+      "observed_at": "2026-12-10T13:45:08Z",
+      "qualification": "REPORTED_UNVERIFIED",
+      "executed": true,
+      "passed": true,
+      "runtime_observed": true
+    },
+    {
+      "feature_id": "receipt.private-roundtrip",
+      "platform_id": "github-windows-runner",
+      "stage": "NATIVE_TESTED",
+      "source_sha": "547a76d437ad4649266209a9a2f09d0eae513c39",
+      "evidence_ref": "https://github.com/EndeavorEverlasting/SysAdminSuite/actions/runs/48559624185",
+      "observed_at": "2026-12-10T13:45:08Z",
+      "qualification": "REPORTED_UNVERIFIED",
+      "executed": true,
+      "passed": true,
+      "runtime_observed": true
+    }
+  ]
+}

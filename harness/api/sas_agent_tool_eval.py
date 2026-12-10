@@ -24,11 +24,13 @@ from harness.api import sas_agent_tool_navigator as nav
 ROOT = Path(__file__).resolve().parents[2]
 SCHEMA = "sas-agent-toolset-evaluation/v1"
 DOMAINS = ("all", "harness", "evidence", "bluetooth", "android",
-           "printer", "dock", "cc-reader", "cybernet", "deployment")
+           "printer", "dock", "cc-reader", "cybernet", "deployment",
+           "windows-services", "intel-drivers")
 FRONT_DOORS = {
     "bluetooth": ("SasBluetooth.cmd", "Recover-BluetoothPeripheral.cmd"),
     "dock": ("Capture-DockIncident.cmd",),
     "printer": ("Report-NorthwellPrinter-Issue.cmd",),
+    "host-inspection": ("scripts/Get-SasHostEvidence.ps1",),
 }
 CLIENT_CONFIGS = {
     "claude_project": ".mcp.json",
@@ -73,6 +75,10 @@ def evaluate() -> dict:
                 all(nav.describe(i)["requires_host_admission"]
                     for i in ("dock-incident-capture", "printer-field-incident",
                               "android-toolchain", "operator-evidence-recovery"))),
+        _status("host_inspector_not_offline_executor",
+                "sas-host-inspect" not in nav.SAFE_EXECUTORS
+                and nav.describe("sas-host-inspect")["requires_host_admission"]
+                and nav.describe("sas-host-inspect")["mcp_tool"] == "sas_host_inspect"),
         _status("compact_discovery_no_raw_command_templates",
                 all("registered_command" not in x for x in all_tools)),
         _status("outcome_registry_matches_known_commands",

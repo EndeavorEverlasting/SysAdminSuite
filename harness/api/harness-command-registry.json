@@ -3,6 +3,33 @@
   "repository": "EndeavorEverlasting/SysAdminSuite",
   "commands": [
     {
+      "id": "sas-local-windows-cert",
+      "kind": "run",
+      "command": "python -m harness.api.sas_windows_local_cert --expected-head <PROVIDER_VERIFIED_40_HEX_COMMIT> --domains bluetooth,windows-services,intel-drivers",
+      "source_of_truth": "harness/api/sas_windows_local_cert.py",
+      "mutation": "local_runtime",
+      "network": false,
+      "purpose": "Local native Windows read-only source-pinned live certification of bluetooth, windows-services, intel-drivers and existing MCP/private receipts. Requires exact verified source revision, clean checkout and admitted host; no driver/service/pairing mutation. NOT offline automatic execution."
+    },
+    {
+      "id": "sas-feature-atlas-project",
+      "kind": "run",
+      "command": "python -m harness.api.sas_feature_atlas",
+      "source_of_truth": "harness/api/sas_feature_atlas.py",
+      "mutation": "repository_read_only",
+      "network": false,
+      "purpose": "Project the source-owned Feature Atlas into a source and platform evidence view with separate native Windows, ephemeral GitHub runner and ChatGPT Linux proof. Never automatically publish or grant trusted source/actor claims."
+    },
+    {
+      "id": "sas-host-inspect",
+      "kind": "run",
+      "command": "python -m harness.api.sas_host_adapter --domain bluetooth --expected-source-head <EXACT_LOCAL_GIT_HEAD>",
+      "source_of_truth": "harness/api/sas_host_adapter.py",
+      "mutation": "local_runtime",
+      "network": false,
+      "purpose": "WindowsServices IntelDrivers Bluetooth fixed-command host read-only inspection through sas_host_inspect MCP, private evidence only; source freshness admission is required, no service/driver/pairing changes. Mutations are restricted to ignored private evidence artifacts; no target settings change."
+    },
+    {
       "id": "sas-agent-tool-eval",
       "kind": "run",
       "command": "python -m harness.api.sas_agent_tool_eval evaluate",
