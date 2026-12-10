@@ -8,6 +8,24 @@
   },
   "artifacts": [
     {
+      "id": "dock-incident-capture-receipt",
+      "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/Dock/<capture-id>.json",
+      "generator": "Capture-DockIncident.cmd",
+      "format": "json",
+      "tracked": false,
+      "contains_live_data": true,
+      "purpose": "Private Windows dock hardware/event observation, partial source coverage and timeline; does not establish Bluetooth repair or grant host mutation."
+    },
+    {
+      "id": "printer-field-incident-receipt",
+      "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/Printer/<incident-id>",
+      "generator": "Report-NorthwellPrinter-Issue.cmd",
+      "format": "private_receipt",
+      "tracked": false,
+      "contains_live_data": true,
+      "purpose": "Private technician printer incident intake and agent handoff; no mapping or production acceptance implied."
+    },
+    {
       "id": "sas-agent-tool-catalog",
       "path": "console JSON and %LOCALAPPDATA%/SysAdminSuite/Evidence/Findings/tool-output/<opaque-id>.bin",
       "generator": "python harness/api/sas_agent_tool_navigator.py discover|run|admit",
