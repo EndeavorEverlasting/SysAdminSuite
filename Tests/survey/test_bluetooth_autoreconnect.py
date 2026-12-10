@@ -74,8 +74,9 @@ class SourceAdmission(unittest.TestCase):
         functions = re.findall(r"^function ([A-Za-z][A-Za-z0-9-]*)", self.module, re.MULTILINE)
         self.assertEqual(len(functions), len(set(functions)), "duplicate module functions")
         self.assertEqual(self.module.count("Export-ModuleMember"), 1)
-        self.assertIn(r"powershell\.exe$' -and", self.module)
-        self.assertIn("$Task.Principal.LogonType -eq 'Interactive')", self.module)
+        self.assertIn("System32\\WindowsPowerShell\\v1.0\\powershell.exe", self.module)
+        self.assertIn("$Task.Principal.LogonType -ne 'Interactive'", self.module)
+        self.assertIn("return ($seconds -ge 10 -and $seconds -le 3600)", self.module)
         self.assertIn("function Invoke-SasBluetoothAutoTask", self.module)
         self.assertNotIn("powershell\\.exe\n}", self.module)
 
@@ -94,6 +95,40 @@ class SourceAdmission(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "nt", "Native Windows PowerShell 5.1 proof requires Windows")
 class WindowsPowerShellPolicy(unittest.TestCase):
+    def test_native_task_ownership_rejects_foreign_or_modified_actions(self):
+        script = r"""
+param([string]$ModulePath)
+Import-Module -Name $ModulePath -Force -ErrorAction Stop
+$id = [Security.Principal.WindowsIdentity]::GetCurrent()
+$exe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+$source = 'C:\Trusted\SasBluetooth.ps1'
+$args = '-NoLogo -NoProfile -Mta -WindowStyle Hidden -ExecutionPolicy Bypass -File "' + $source + '" auto-watch -IntervalSeconds 30'
+$task = [pscustomobject]@{
+    Actions = @([pscustomobject]@{ Execute=$exe; Arguments=$args })
+    Principal = [pscustomobject]@{UserId=$id.User.Value; RunLevel='Limited'; LogonType='Interactive'}
+}
+$valid = Test-SasBluetoothAutoTaskOwnership $task $source
+$task.Actions[0].Arguments = $args + ' ; Invoke-ForeignCommand'
+$extra = Test-SasBluetoothAutoTaskOwnership $task $source
+$task.Actions[0].Arguments = $args
+$task.Actions[0].Execute = 'C:\Untrusted\powershell.exe'
+$foreignExe = Test-SasBluetoothAutoTaskOwnership $task $source
+$task.Actions[0].Execute = $exe
+$task.Principal.UserId = 'S-1-5-21-0-0-0-999999'
+$foreignUser = Test-SasBluetoothAutoTaskOwnership $task $source
+$task.Principal.UserId = $id.User.Value
+$task.Actions[0].Arguments = $args.Replace('30','9999')
+$invalidInterval = Test-SasBluetoothAutoTaskOwnership $task $source
+@($valid,$extra,$foreignExe,$foreignUser,$invalidInterval) | ConvertTo-Json -Compress
+"""
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-Command", "& { " + script + " } -ModulePath '" + str(MODULE).replace("'", "''") + "'"],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+        self.assertEqual([True, False, False, False, False], json.loads(result.stdout))
+
     def test_real_module_executes_negative_and_positive_policy_cases(self):
         script = r"""
 param([string]$ModulePath)
