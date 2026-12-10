@@ -4,7 +4,7 @@ $ErrorActionPreference = 'Stop'
 function Test-SasBluetoothAutoCandidate($Endpoint, [string]$DeviceId) {
     # Automatic recovery must not treat an absent, sleeping, unpaired or
     # unknown-state endpoint as a failed connection.
-    return ($null -ne $Endpoint -and $Endpoint.DeviceId -ceq $DeviceId -and
+    return ($null -ne $Endpoint -and $Endpoint.DeviceId -eq $DeviceId -and
         $Endpoint.Paired -eq $true -and $Endpoint.Present -eq $true -and
         $Endpoint.Connected -eq $false)
 }
@@ -81,6 +81,15 @@ function Invoke-SasBluetoothAutoTask([string]$Mode, [string]$ScriptPath, [int]$I
         DriverReset=$false;ServicePolicyChanged=$false;PhysicalAcceptance='NOT_OBSERVED' }
 }
 
+function Get-SasBluetoothAutoDisposition($Endpoint, [string]$DeviceId, [int]$ConsecutiveSamples,
+                                              [int]$AttemptsThisHour, [double]$SecondsSinceLastAttempt) {
+    if (-not (Test-SasBluetoothAutoCandidate $Endpoint $DeviceId)) { return 'NOT_ELIGIBLE' }
+    if ($ConsecutiveSamples -lt 2) { return 'NEEDS_SECOND_OBSERVATION' }
+    if ($AttemptsThisHour -ge 2) { return 'HOURLY_RETRY_BUDGET_EXHAUSTED' }
+    if ($SecondsSinceLastAttempt -lt 300) { return 'COOLDOWN_ACTIVE' }
+    'RECONNECT'
+}
+
 function Get-SasBluetoothAutoRecentAttempts([string]$EvidenceRoot, [string]$DeviceId, [datetime]$Now) {
     $items = @()
     foreach ($day in @($Now.AddDays(-1), $Now)) {
@@ -130,9 +139,10 @@ function Invoke-SasBluetoothAutoScan([string]$ProfilePath, [string]$EvidenceRoot
         if ($Streaks[$id] -lt 2) { continue }
         $now = [datetime]::UtcNow
         $recent = @(Get-SasBluetoothAutoRecentAttempts $EvidenceRoot $id $now)
-        if ($recent.Count -ge $MaxAttemptsPerHour -or
-            ($recent.Count -gt 0 -and ($now - $recent[0]).TotalSeconds -lt 300)) {
-            $results += [pscustomobject]@{Status='RETRY_BACKOFF';Mutated=$false}
+        $elapsed = if ($recent.Count -gt 0) { ($now - $recent[0]).TotalSeconds } else { [double]::PositiveInfinity }
+        $disposition = Get-SasBluetoothAutoDisposition $observed $id ([int]$Streaks[$id]) $recent.Count $elapsed
+        if ($disposition -ne 'RECONNECT' -or $recent.Count -ge $MaxAttemptsPerHour) {
+            $results += [pscustomobject]@{Status=$disposition;Mutated=$false}
             continue
         }
         # The existing exact-ID recovery path owns the native attempt and
@@ -180,6 +190,12 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
             }
             $result = Invoke-SasBluetoothAutoScan $profilePath $evidenceRoot $streaks 2
             $result | ConvertTo-Json -Depth 7 -Compress
+            if ($Command -eq 'auto-once') {
+                # A one-shot command also satisfies the two-observation gate.
+                Start-Sleep -Seconds 2
+                Invoke-SasBluetoothAutoScan $profilePath $evidenceRoot $streaks 2 |
+                    ConvertTo-Json -Depth 7 -Compress
+            }
         } catch [IO.IOException] {
             @{Status='OTHER_RECOVERY_ACTIVE';Mutated=$false} | ConvertTo-Json -Compress
         } finally {
@@ -189,4 +205,4 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
         Start-Sleep -Seconds $IntervalSeconds
     } while ($true)
 }
-Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts
+Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition
