@@ -42,6 +42,8 @@ stages:
     order: 2
     actions:
       - choose the smallest existing skill and workflow that match the task
+      - prefer the registered on-demand MCP adapter in mcp/local/servers.json when the native local harness supports tools/call; keep offline-only effect policy and existing private provenance
+      - query harness/api/sas_agent_tool_navigator.py discover/describe for existing registered executable tools before drafting greenfield shell commands, and use run only for explicitly allowlisted offline validators
       - use docs/plans/repository-wide-incident-continuity-20261209.plan.md and harness/api/sas_attempt_admission.py for cross-domain replay admission before recommending a repeated operational action
       - use harness/skills/harness-maintenance/SKILL.md for harness-infrastructure-owned work
       - use harness/skills/outcome-driven-execution/SKILL.md when intermediate tests, fixtures, transport certs, or dry runs could otherwise become artificial endpoints

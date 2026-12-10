@@ -9,6 +9,31 @@
   },
   "servers": [
     {
+      "id": "sas-agent-tool-navigator",
+      "display_name": "SysAdminSuite Native Agent Tool Navigator",
+      "status": "implemented_local_stdio",
+      "command": "python -m harness.mcp.sas_agent_tools_server",
+      "allowed_apis": [
+        "agent_tools.discover",
+        "agent_tools.describe",
+        "agent_tools.admit",
+        "agent_tools.verify",
+        "agent_tools.run_offline"
+      ],
+      "network_activity": false,
+      "target_mutation": false,
+      "evidence_scope": "local_only",
+      "guardrails": [
+        "On_demand_stdio_only",
+        "No_hidden_daemons",
+        "No_generic_shell_or_network",
+        "Registered_exact_offline_tools_only",
+        "Win32_field_frontdoors_remain_host_approval_gated",
+        "Private_local_finding_provenance",
+        "Replay_admission_does_not_grant_mutation"
+      ]
+    },
+    {
       "id": "sas-target-reduction",
       "display_name": "SysAdminSuite Target Reduction MCP",
       "status": "planned",

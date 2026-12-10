@@ -8,6 +8,45 @@
   },
   "validators": [
     {
+      "id": "sas-native-agent-mcp-contracts",
+      "category": "harness",
+      "platform": "python3",
+      "command": "python Tests/survey/test_sas_agent_tools_mcp.py",
+      "blocking": true,
+      "scope": [
+        "harness/mcp/sas_agent_tools_server.py",
+        ".mcp.json", ".cursor/mcp.json", ".codex/config.toml",
+        "Tests/survey/test_sas_agent_tools_mcp.py",
+        "harness/api/sas_agent_tool_navigator.py",
+        "mcp/local/servers.json",
+        "harness/api/sas-harness-api.json",
+        "Tests/survey/test_local_harness_contracts.py",
+        ".github/workflows/sas-finding-continuity.yml"
+      ],
+      "proof": "Actual local stdio MCP JSON-RPC handshake, registered tool discovery, real bounded offline validator, hashed private finding receipt and replay block. No Windows host or privileged effect certified."
+    },
+    {
+      "id": "sas-agent-tool-navigator-contracts",
+      "category": "harness",
+      "platform": "python3",
+      "command": "python Tests/survey/test_sas_agent_tool_navigator.py",
+      "blocking": true,
+      "scope": [
+        "harness/api/sas_agent_tool_navigator.py",
+        "Tests/survey/test_sas_agent_tool_navigator.py",
+        "AGENTS.md",
+        "CODEBASE_MAP.md",
+        "harness/workflows/fresh-agent-intake.yaml",
+        "harness/workflows/operational-harness-maintenance.yaml",
+        "harness/api/harness-command-registry.json",
+        "harness/api/harness-outcome-registry.json",
+        "harness/api/harness-artifact-registry.json",
+        "harness/api/harness-validator-registry.json",
+        ".github/workflows/sas-finding-continuity.yml"
+      ],
+      "proof": "Offline actual registered validator execution, private output/ingestion provenance and registry navigation fixtures. Does not establish Windows device observation, driver repair, caller identity or live certification."
+    },
+    {
       "id": "sas-attempt-admission-contracts",
       "category": "harness",
       "platform": "python3",

@@ -5,6 +5,21 @@ on:
     paths:
       - 'harness/api/sas_finding_ingest.py'
       - 'harness/api/sas_attempt_admission.py'
+      - 'harness/api/sas_agent_tool_navigator.py'
+      - 'harness/mcp/sas_agent_tools_server.py'
+      - '.mcp.json'
+      - '.cursor/mcp.json'
+      - '.codex/config.toml'
+      - 'Tests/survey/test_sas_agent_tools_mcp.py'
+      - 'Tests/survey/test_local_harness_contracts.py'
+      - 'mcp/local/servers.json'
+      - 'harness/api/sas-harness-api.json'
+      - 'Tests/survey/test_sas_agent_tool_navigator.py'
+      - 'harness/api/harness-command-registry.json'
+      - 'harness/api/harness-outcome-registry.json'
+      - 'harness/api/harness-artifact-registry.json'
+      - 'harness/api/harness-validator-registry.json'
+      - 'harness/workflows/operational-harness-maintenance.yaml'
       - 'Tests/survey/test_sas_attempt_admission.py'
       - 'docs/plans/repository-wide-incident-continuity-20261209.plan.md'
       - 'harness/workflows/fresh-agent-intake.yaml'
@@ -25,6 +40,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m py_compile harness/api/sas_finding_ingest.py harness/api/sas_attempt_admission.py
+      - run: python -m py_compile harness/api/sas_finding_ingest.py harness/api/sas_attempt_admission.py harness/api/sas_agent_tool_navigator.py harness/mcp/sas_agent_tools_server.py
       - run: python Tests/survey/test_sas_finding_ingest.py
       - run: python Tests/survey/test_sas_attempt_admission.py
+      - run: python Tests/survey/test_sas_agent_tool_navigator.py
+      - run: python Tests/survey/test_local_harness_contracts.py
+      - run: python Tests/survey/test_sas_agent_tools_mcp.py

@@ -7,6 +7,33 @@
     "tracked_documents": "stable names under docs/, harness/, schemas/, Tests/, scripts/, tools/, or .claude/"
   },
   "artifacts": [
+    {
+      "id": "dock-incident-capture-receipt",
+      "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/Dock/<capture-id>.json",
+      "generator": "Capture-DockIncident.cmd",
+      "format": "json",
+      "tracked": false,
+      "contains_live_data": true,
+      "purpose": "Private Windows dock hardware/event observation, partial source coverage and timeline; does not establish Bluetooth repair or grant host mutation."
+    },
+    {
+      "id": "printer-field-incident-receipt",
+      "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/PrinterSupport/<incident-id>",
+      "generator": "Report-NorthwellPrinter-Issue.cmd",
+      "format": "private_receipt",
+      "tracked": false,
+      "contains_live_data": true,
+      "purpose": "Private technician printer incident intake and agent handoff; no mapping or production acceptance implied."
+    },
+    {
+      "id": "sas-agent-tool-catalog",
+      "path": "console JSON and %LOCALAPPDATA%/SysAdminSuite/Evidence/Findings/tool-output/<opaque-id>.bin",
+      "generator": "python harness/api/sas_agent_tool_navigator.py discover|run|admit",
+      "format": "json/private_binary",
+      "tracked": false,
+      "contains_live_data": true,
+      "purpose": "Registered tool inventory and private per-invocation output with hashed finding provenance; no live host or physical outcome is inferred."
+    },
     {"id":"android-toolchain-result","path":"survey/output/android-toolchain/receipt-<timestamp>.json","generator":"Manage-AndroidToolchain.cmd or Manage-AdminBoxAndroidToolchain.cmd","format":"json","tracked":false,"contains_live_data":true,"purpose":"Private host toolchain inventory, acquisition and capability receipts; never publish host paths or promote package presence to runtime proof."},
     {"id":"android-provider-receipt","path":"survey/output/android-provider/receipt-<timestamp>-<8hex>.json","generator":"Run-SasAndroidProvider.cmd OPERATION","format":"json","tracked":false,"contains_live_data":true,"purpose":"Private typed provider operation, runtime, identity, authority and cleanup receipt; raw inventory remains local."},
     {"id":"hh-cc-reader-rea-receipt","path":"%LOCALAPPDATA%/SysAdminSuite/cc-reader/rea/rea-<timestamp>-<nonce>.json","generator":"Evaluate-HHCCReaderReaArtifact.cmd","format":"json","tracked":false,"contains_live_data":true,"purpose":"Private non-overwriting offline artifact analysis receipt; includes provenance class, SHA-256 and REA evidence paths but is not device extraction or pilot proof."},
