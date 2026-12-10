@@ -50,6 +50,16 @@ class SourceAdmission(unittest.TestCase):
                     (required == "TotalSeconds -lt 300" and "SecondsSinceLastAttempt -lt 300" in self.module)
                 )
 
+    def test_native_attempt_has_preaction_reservation_and_final_eligibility_guard(self):
+        self.assertLess(
+            self.module.index("Write-SasBluetoothAutoRecord $EvidenceRoot $reservation"),
+            self.module.index("Invoke-SasBluetoothSavedDevice $device"),
+        )
+        self.assertIn("Invoke-SasBluetoothAutoGuardedReconnect $target", self.module)
+        self.assertIn("ATTEMPT_RESERVED", self.module)
+        self.assertIn("ATTEMPT_RESULT", self.module)
+        self.assertIn("AUTO_ATTEMPT_JOURNAL_READBACK_FAILED", self.module)
+
     def test_user_session_and_task_ownership(self):
         for required in ("INTERACTIVE_USER_PROFILE_REQUIRED", "INTERACTIVE_USER_REQUIRED_NO_SYSTEM_TASK",
                          "New-ScheduledTaskTrigger -AtLogOn", "New-ScheduledTaskPrincipal",
@@ -95,6 +105,72 @@ class SourceAdmission(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "nt", "Native Windows PowerShell 5.1 proof requires Windows")
 class WindowsPowerShellPolicy(unittest.TestCase):
+    def test_final_observation_blocks_unknown_and_renamed_endpoint(self):
+        script = r"""
+param([string]$ModulePath)
+Import-Module -Name $ModulePath -Force -ErrorAction Stop
+$id = 'BTHLE\DEV_EXACT_SAVED'
+$global:attempts = 0
+$global:current = [pscustomobject]@{DeviceId=$id;Paired=$true;Present=$true;Connected=$null}
+$observe = {param($target) $global:current}
+$reconnect = {param($target) $global:attempts++; 'NATIVE_CALLED'}
+$unknown = Invoke-SasBluetoothAutoGuardedReconnect $id $observe $reconnect
+$global:current.Connected = $false
+$eligible = Invoke-SasBluetoothAutoGuardedReconnect $id $observe $reconnect
+$global:current.DeviceId = 'BTHLE\DIFFERENT'
+$wrong = Invoke-SasBluetoothAutoGuardedReconnect $id $observe $reconnect
+$global:current.DeviceId = $id
+$global:current.Connected = $true
+$already = Invoke-SasBluetoothAutoGuardedReconnect $id $observe $reconnect
+@($unknown, $eligible, $wrong, $already, $global:attempts) | ConvertTo-Json -Compress
+"""
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-Command", "& { " + script + " } -ModulePath '" + str(MODULE).replace("'", "''") + "'"],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+        self.assertEqual(
+            ["RECHECK_NOT_ELIGIBLE", "NATIVE_CALLED", "RECHECK_NOT_ELIGIBLE", "RECHECK_NOT_ELIGIBLE", 1],
+            json.loads(result.stdout),
+        )
+
+    def test_reservation_is_counted_once_and_readonly_journal_blocks_writes(self):
+        script = r"""
+param([string]$ModulePath)
+Import-Module -Name $ModulePath -Force -ErrorAction Stop
+$root = Join-Path $env:TEMP ('sas-bt-autoreconnect-fixture-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
+try {
+    $now = [datetime]::UtcNow
+    $record = [pscustomobject]@{
+        Schema='sas-bluetooth-auto-attempt/v1';RecordType='ATTEMPT_RESERVED'
+        DeviceId='EXACT_SYNTHETIC_ENDPOINT';TimestampUtc=$now.ToString('o')
+    }
+    Write-SasBluetoothAutoRecord $root $record
+    $countBefore = @(Get-SasBluetoothAutoRecentAttempts $root $record.DeviceId ([datetime]::UtcNow)).Count
+    $record.RecordType = 'ATTEMPT_RESULT'
+    Write-SasBluetoothAutoRecord $root $record
+    $countAfter = @(Get-SasBluetoothAutoRecentAttempts $root $record.DeviceId ([datetime]::UtcNow)).Count
+    $path = Join-Path $root ('attempts-' + [datetime]::UtcNow.ToString('yyyyMMdd') + '.jsonl')
+    $file = Get-Item -LiteralPath $path -ErrorAction Stop
+    $file.IsReadOnly = $true
+    $blocked = $false
+    try { Write-SasBluetoothAutoRecord $root $record } catch { $blocked = $true }
+    $file.IsReadOnly = $false
+    @($countBefore, $countAfter, $blocked) | ConvertTo-Json -Compress
+} finally {
+    Remove-Item -LiteralPath $root -Force -Recurse -ErrorAction SilentlyContinue
+}
+"""
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-Command", "& { " + script + " } -ModulePath '" + str(MODULE).replace("'", "''") + "'"],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+        self.assertEqual([1, 1, True], json.loads(result.stdout))
+
     def test_native_task_ownership_rejects_foreign_or_modified_actions(self):
         script = r"""
 param([string]$ModulePath)
