@@ -80,6 +80,7 @@ class HostAdapterTests(unittest.TestCase):
         for domain, ps_domain in host.DOMAINS.items():
             with self.subTest(domain=domain), \
                  mock.patch.object(host, "_is_windows", return_value=True), \
+                 mock.patch.object(host, "_require_clean_tracked_checkout"), \
                  mock.patch.object(host.navigator, "_git_head", return_value={
                      "source_revision": SHA, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}), \
                  mock.patch.object(host.subprocess, "run", return_value=completed(ps_domain)) as run, \
@@ -105,6 +106,7 @@ class HostAdapterTests(unittest.TestCase):
             findings = str(Path(folder) / "Findings")
             original_ingest = host.navigator._ingest_private
             with mock.patch.object(host, "_is_windows", return_value=True), \
+                 mock.patch.object(host, "_require_clean_tracked_checkout"), \
                  mock.patch.object(host.navigator, "_git_head", return_value={
                      "source_revision": SHA, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}), \
                  mock.patch.object(host.subprocess, "run", return_value=completed("WindowsServices")), \
