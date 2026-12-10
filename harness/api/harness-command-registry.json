@@ -7,9 +7,9 @@
       "kind": "run",
       "command": "python -m harness.api.sas_host_adapter --domain bluetooth --expected-source-head <EXACT_LOCAL_GIT_HEAD>",
       "source_of_truth": "harness/api/sas_host_adapter.py",
-      "mutation": "local_read_only",
+      "mutation": "local_runtime",
       "network": false,
-      "purpose": "WindowsServices IntelDrivers Bluetooth fixed-command host read-only inspection through sas_host_inspect MCP, private evidence only; source freshness admission is required, no service/driver/pairing changes."
+      "purpose": "WindowsServices IntelDrivers Bluetooth fixed-command host read-only inspection through sas_host_inspect MCP, private evidence only; source freshness admission is required, no service/driver/pairing changes. Mutations are restricted to ignored private evidence artifacts; no target settings change."
     },
     {
       "id": "sas-agent-tool-eval",
