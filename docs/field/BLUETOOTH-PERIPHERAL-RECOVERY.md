@@ -73,3 +73,15 @@ On the target, run `Install-BluetoothPeripheralRelease.cmd -ApprovedCommit <veri
 Launch that release's `SasBluetooth.cmd capabilities` and `list` from its returned path; then explicitly select the intended safe incident action. For rollback launch the prior verified release. A promoted bundle is **available**, not automatically active, and a successful verification is **not** physical mouse acceptance. Capture release commit, bundle integrity, selected host and functional result as separate evidence. Do not run the installer while another agent is concurrently replacing the same target release folder.
 
 The user has now reported both the ProtoArc and the pink M343 successfully connecting over Bluetooth after the Windows service repair. That is functional acceptance of both connections; the evidence from the earlier mixed adapter/service transition does not uniquely identify which transition initially caused discovery failure. This distinction should remain visible in every incident/RCA record.
+
+## Classic audio reconnect
+
+Add -RequireAudioRender to the saved-device restore or watch command to verify the Windows playback endpoint inside the exact Bluetooth device container. A one-shot restore exits 2 if Windows reports a link without a healthy matching playback endpoint. A watch reuses the retained-pairing reconnect path. Audible playback requires a listening check.
+
+## Bluetooth process ownership
+
+Run the following from the signed-in desktop session.
+
+    powershell.exe -NoProfile -File Utilities/Get-BluetoothRuntimeProcess.ps1 -OpenSettings -ObserveSeconds 30
+
+The command writes JSON when the Bluetooth UI process, a visible window or a service changes. Correlate each PID with its process start time when available. The Add a device dialog can be owned by a shell process outside Settings. Window handles are limited to windows visible from the invoking desktop. Use the saved-device restore or watch command for native reconnect.

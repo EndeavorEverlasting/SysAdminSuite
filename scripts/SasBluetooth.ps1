@@ -3,9 +3,31 @@ param(
     [Parameter(Position=0)][ValidateSet('capabilities','inspect','list','profile-save','profile-list','restore','watch','pair','ensure-service','restart','reenumerate','prepare')][string]$Command='capabilities',
     [string]$ExactName,[string]$DeviceId,[string]$ServiceName,[string]$InstanceId,[string]$Destination,
     [switch]$NoEvidenceFile,
+    [switch]$RequireAudioRender,
     [ValidateRange(10,3600)][int]$IntervalSeconds=30
 )
 $ErrorActionPreference='Stop'
+function Get-SasBluetoothAudioRender($Device) {
+    # WinRT Classic IDs end in the remote radio address. Resolve it to a
+    # Bluetooth PnP parent before inspecting its exact Windows device container.
+    if ($Device.DeviceId -notmatch '(?i)^Bluetooth#Bluetooth[^-]*-(?<address>(?:[0-9a-f]{2}:){5}[0-9a-f]{2})$') {
+        return 'CLASSIC_AUDIO_ID_NOT_RESOLVED'
+    }
+    $address = $Matches.address.Replace(':', '')
+    $parents = @(Get-PnpDevice -PresentOnly -Class Bluetooth -ErrorAction SilentlyContinue |
+        Where-Object InstanceId -Like "BTHENUM\DEV_$address\*")
+    if ($parents.Count -ne 1) { return 'CLASSIC_AUDIO_PARENT_NOT_OBSERVED' }
+    $container = (Get-PnpDeviceProperty -InstanceId $parents[0].InstanceId -KeyName DEVPKEY_Device_ContainerId).Data
+    if (!$container -or $container -eq [guid]::Empty) { return 'CLASSIC_AUDIO_CONTAINER_NOT_OBSERVED' }
+    $render = @(Get-PnpDevice -PresentOnly -Class AudioEndpoint -ErrorAction SilentlyContinue |
+        Where-Object { $_.Status -eq 'OK' -and $_.InstanceId -like 'SWD\MMDEVAPI\{0.0.0.*' } |
+        Where-Object {
+            (Get-PnpDeviceProperty -InstanceId $_.InstanceId -KeyName DEVPKEY_Device_ContainerId).Data -eq $container
+        })
+    if ($render.Count) { return 'AUDIO_RENDER_ENDPOINT_OBSERVED' }
+    'AUDIO_RENDER_ENDPOINT_NOT_OBSERVED'
+}
+
 function Invoke-SasBluetoothProfileCommand {
     Import-Module (Join-Path $PSScriptRoot 'SasBluetoothProfile.psm1') -Force
     $localData = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
@@ -46,18 +68,26 @@ function Invoke-SasBluetoothProfileCommand {
         $reconnect = { param($id) [SasBluetoothPairing]::Reconnect($id).GetAwaiter().GetResult() }
         $pair = { param($id) [SasBluetoothPairing]::PairSaved($id).GetAwaiter().GetResult() }
         $lastStatus = $null
+        $lastAudio = $null
         do {
             $result = Invoke-SasBluetoothSavedDevice $device ($Command -eq 'restore') $observe $reconnect $pair
             # Record state changes and actual attempts, without retaining idle polls.
-            if ($result.Status -ne $lastStatus -or $result.Action -in 'PAIR', 'RECONNECT') {
+            $audio = $null
+            if ($RequireAudioRender -and $result.Status -in 'ALREADY_CONNECTED','CONNECTED_OBSERVED') {
+                $audio = Get-SasBluetoothAudioRender $device
+            }
+            if ($RequireAudioRender) { $result | Add-Member -NotePropertyName AudioRender -NotePropertyValue $audio }
+            if ($result.Status -ne $lastStatus -or $audio -ne $lastAudio -or $result.Action -in 'PAIR', 'RECONNECT') {
                 $result | Add-Member -NotePropertyName Evidence -NotePropertyValue $run
                 $json = ConvertTo-Json -InputObject $result -Depth 5 -Compress
                 Add-Content -LiteralPath (Join-Path $run 'results.jsonl') -Value $json -Encoding UTF8
                 $json
             }
             $lastStatus = $result.Status
+            $lastAudio = $audio
             if ($Command -eq 'restore') {
                 if ($lastStatus -notin 'ALREADY_CONNECTED','CONNECTED_OBSERVED') { exit 2 }
+                if ($RequireAudioRender -and $audio -ne 'AUDIO_RENDER_ENDPOINT_OBSERVED') { exit 2 }
                 return
             }
             Start-Sleep -Seconds $IntervalSeconds
@@ -68,6 +98,7 @@ function Invoke-SasBluetoothProfileCommand {
 }
 
 try {
+    if ($RequireAudioRender -and $Command -notin 'restore','watch') { throw 'AUDIO_RENDER_REQUIRES_RESTORE_OR_WATCH' }
     Import-Module (Join-Path $PSScriptRoot 'SasBluetoothRuntime.psm1') -Force
     $root=Split-Path $PSScriptRoot -Parent
     if(Test-Path -LiteralPath (Join-Path $root 'bluetooth-bundle.json')){$null=Test-SasBluetoothBundle $root}
