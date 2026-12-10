@@ -85,8 +85,9 @@ class BluetoothReleaseWindowsTests(unittest.TestCase):
                                   capture_output=True, text=True, timeout=90)
             self.assertEqual(prep.returncode, 0, prep.stdout + prep.stderr)
             manifest = json.loads((bundle / "bluetooth-bundle.json").read_text(encoding="utf-8-sig"))
-            self.assertEqual(manifest["Schema"], "sas-bluetooth-bundle/v2")
+            self.assertEqual(manifest["Schema"], "sas-bluetooth-bundle/v3")
             self.assertIn("scripts/SasBluetoothProfile.psm1", {entry["Path"] for entry in manifest["Files"]})
+            self.assertIn("scripts/SasBluetoothAutoReconnect.psm1", {entry["Path"] for entry in manifest["Files"]})
             approved = manifest["SourceCommit"]
             self.assertRegex(approved, r"^[0-9a-f]{40}$")
             releases = root / "releases"
