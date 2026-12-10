@@ -100,6 +100,62 @@ class NavigatorTests(unittest.TestCase):
             self.assertIsNone(result["exit_code"])
             self.assertEqual(result["private_evidence_state"], "RECORDED_PRIVATE")
 
+    def test_registered_dock_printer_and_android_tools_preserve_host_boundaries(self):
+        for domain, expected in (("dock", "dock-incident-capture"),
+                                 ("printer", "printer-field-incident"),
+                                 ("android", "android-toolchain")):
+            with self.subTest(domain=domain):
+                entries = navigator.discover(domain)["tools"]
+                match = next((tool for tool in entries if tool["tool_id"] == expected), None)
+                self.assertIsNotNone(match)
+                self.assertEqual(match["capability"], "DELEGATE_TO_EXISTING_WORKFLOW")
+                self.assertTrue(match["requires_host_admission"])
+                with self.assertRaises(navigator.NavigatorError):
+                    navigator.run(expected)
+
+    def test_replay_admission_uses_existing_producer_events_not_new_ledger(self):
+        source = ROOT / "harness/api/sas_finding_ingest.py"
+        module_spec = importlib.util.spec_from_file_location("sas_finding_ingest", source)
+        producer = importlib.util.module_from_spec(module_spec)
+        module_spec.loader.exec_module(producer)
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "Findings"
+            event = {
+                "schema_version": "sas-finding-event/v1",
+                "event_id": "event.0001",
+                "logical_subject_key": "fictional-host",
+                "event_type": "FINDING_RECORDED",
+                "occurred_at": "2026-12-09T22:00:00-05:00",
+                "evidence_ref": "private-fixture",
+                "category": "workflow",
+                "proof_level": "operator_reported",
+                "privacy": "private_operational",
+                "finding": {"summary": "Synthetic exhausted prior step",
+                            "measurements": {"attempt_v1": {
+                                "schema_version": "sas-attempt-evidence/v1",
+                                "incident_id": "incident.0001",
+                                "action_id": "scan.bluetooth",
+                                "preconditions_sha256": "a" * 64,
+                                "outcome": "EXHAUSTED"
+                            }}}
+            }
+            producer.ingest(event, root)
+            request = {
+                "schema_version": "sas-attempt-admission-request/v1",
+                "incident_id": "incident.0001",
+                "action_id": "scan.bluetooth",
+                "preconditions_sha256": "a" * 64,
+                "effect": "READ_ONLY",
+                "history_policy": "REQUIRE_PRIOR_EVIDENCE",
+                "changed_precondition_event_id": None
+            }
+            path = Path(directory) / "request.json"
+            path.write_text(json.dumps(request))
+            result = navigator.admit(str(path), str(root))
+            self.assertEqual(result["decision"], "BLOCK_REPLAY")
+            self.assertFalse(result["permission_to_mutate"])
+            self.assertEqual(len(list((root / "private").glob("*.json"))), 1)
+
     def test_cli_is_machine_readable_and_unknown_tool_blocked(self):
         ok = subprocess.run([sys.executable, str(SOURCE), "discover", "--domain", "harness"],
                             text=True, capture_output=True, timeout=25)
