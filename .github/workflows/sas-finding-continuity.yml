@@ -112,6 +112,7 @@ jobs:
               throw "WINDOWS_OBSERVATION_CONTRACT_INVALID:$domain"
             }
             Write-Output "WINDOWS_RUNNER_READ_ONLY_OS_OBSERVED:$domain count=$($observed.record_count)"
+          }
 
       - uses: actions/setup-python@v5
         with:
