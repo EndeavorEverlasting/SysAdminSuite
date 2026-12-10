@@ -21,7 +21,7 @@ $stages=New-Object System.Collections.ArrayList
 $report=[ordered]@{Schema='sas-bluetooth-full-cycle-cert/v1';Action=$Action;Target='EXACT_LOCAL_PRIVATE';
     SourceAdmission='UNVERIFIED';Result='INCOMPLETE';RunId=(Split-Path $run -Leaf);
     StartedUtc=[DateTime]::UtcNow.ToString('o');Stages=$stages;AudioPhysical='NOT_OBSERVED';
-    HostPhysicalInput='NOT_OBSERVED';Evidence=$run;Error=$null}
+    HostPhysicalInput='NOT_OBSERVED';Evidence=$run;Error=$null;FinishedUtc=$null}
 function Stage([string]$name,[string]$status,[string]$note='') {
     $null=$stages.Add([ordered]@{Stage=$name;Status=$status;Note=$note;
         AtUtc=[DateTime]::UtcNow.ToString('o')})
@@ -155,6 +155,7 @@ try {
     $audio=@(Get-PnpDevice -Class AudioEndpoint -PresentOnly -ErrorAction SilentlyContinue |
         Where-Object {$_.FriendlyName -like ('*'+[WildcardPattern]::Escape($ExactName)+'*')})
     Stage 'AUDIO_ENDPOINT' $(if($audio.Count){'CANDIDATE_NOT_PHYSICAL_PROOF'}else{'NOT_OBSERVED'})
+    if (-not $audio.Count) {throw 'AUDIO_ENDPOINT_NOT_OBSERVED'}
     if ((ReadScreenSetting) -cne $settingsBefore) {throw 'PRINT_SCREEN_PREFERENCE_DRIFT'}
     $miceAfter=ReadMouseIds
     foreach($mouse in $miceBefore) {
