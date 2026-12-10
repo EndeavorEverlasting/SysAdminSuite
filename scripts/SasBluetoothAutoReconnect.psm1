@@ -113,6 +113,15 @@ function Write-SasBluetoothAutoRecord([string]$EvidenceRoot, $Record) {
     $Record | ConvertTo-Json -Depth 7 -Compress | Add-Content -LiteralPath $path -Encoding UTF8
 }
 
+function Write-SasBluetoothAutoHealth([string]$EvidenceRoot, [string]$Status, [string]$Reason) {
+    $record = [ordered]@{
+        Schema='sas-bluetooth-auto-health/v1';TimestampUtc=[datetime]::UtcNow.ToString('o');
+        Status=$Status;Reason=$Reason;HostMutated=$false;PhysicalAcceptance='UNKNOWN'
+    }
+    $path = Join-Path $EvidenceRoot ('health-' + [datetime]::UtcNow.ToString('yyyyMMdd') + '.jsonl')
+    $record | ConvertTo-Json -Compress | Add-Content -LiteralPath $path -Encoding UTF8
+}
+
 function Invoke-SasBluetoothAutoScan([string]$ProfilePath, [string]$EvidenceRoot, [hashtable]$Streaks,
                                      [int]$MaxAttemptsPerHour) {
     $service = Get-Service -Name bthserv -ErrorAction SilentlyContinue
@@ -177,30 +186,54 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
     }
     $evidenceRoot = Join-Path $localData 'SysAdminSuite\Evidence\Bluetooth\AutoReconnect'
     New-Item -ItemType Directory -Path $evidenceRoot -Force | Out-Null
+    New-Item -ItemType Directory -Path $profileRoot -Force | Out-Null
     $streaks = @{}
     $initialized = $false
+    $lastHealth = $null
     do {
         $lock = $null
+        $results = @()
         try {
             # Coexist with manual restore/watch. Never race a second writer.
             $lock = [IO.File]::Open((Join-Path $profileRoot 'recovery.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
-            if (-not $initialized) {
-                Import-SasBluetoothHelper $evidenceRoot
-                $initialized = $true
-            }
-            $result = Invoke-SasBluetoothAutoScan $profilePath $evidenceRoot $streaks 2
-            $result | ConvertTo-Json -Depth 7 -Compress
-            if ($Command -eq 'auto-once') {
-                # A one-shot command also satisfies the two-observation gate.
-                Start-Sleep -Seconds 2
-                Invoke-SasBluetoothAutoScan $profilePath $evidenceRoot $streaks 2 |
-                    ConvertTo-Json -Depth 7 -Compress
-            }
         } catch [IO.IOException] {
-            @{Status='OTHER_RECOVERY_ACTIVE';Mutated=$false} | ConvertTo-Json -Compress
-        } finally {
-            if ($null -ne $lock) { $lock.Dispose() }
+            $results = @([pscustomobject]@{Status='OTHER_RECOVERY_ACTIVE';Mutated=$false})
         }
+        if ($null -ne $lock) {
+            try {
+                if (-not $initialized) {
+                    Import-SasBluetoothHelper $evidenceRoot
+                    $initialized = $true
+                }
+                $results = @(Invoke-SasBluetoothAutoScan $profilePath $evidenceRoot $streaks 2)
+                if ($Command -eq 'auto-once') {
+                    # A one-shot command also satisfies the two-observation gate.
+                    Start-Sleep -Seconds 2
+                    $results += @(Invoke-SasBluetoothAutoScan $profilePath $evidenceRoot $streaks 2)
+                }
+            } catch {
+                $results = @([pscustomobject]@{Status='WATCH_ERROR_REQUIRES_INSPECTION';Mutated=$false})
+                if ($lastHealth -ne 'WATCH_ERROR_REQUIRES_INSPECTION') {
+                    Write-SasBluetoothAutoHealth $evidenceRoot 'WATCH_ERROR_REQUIRES_INSPECTION' $_.Exception.Message
+                }
+            } finally {
+                $lock.Dispose()
+            }
+        }
+        $statuses = @($results | ForEach-Object { $_.Status })
+        $health = if ($statuses -contains 'HOST_SERVICE_NEEDS_EXPLICIT_REPAIR') {'HOST_SERVICE_NEEDS_EXPLICIT_REPAIR'}
+            elseif ($statuses -contains 'OBSERVATION_UNAVAILABLE') {'OBSERVATION_UNAVAILABLE'}
+            elseif ($statuses -contains 'WATCH_ERROR_REQUIRES_INSPECTION') {'WATCH_ERROR_REQUIRES_INSPECTION'}
+            elseif ($statuses -contains 'NO_SAVED_DEVICES') {'NO_SAVED_DEVICES'}
+            elseif ($statuses -contains 'OTHER_RECOVERY_ACTIVE') {'OTHER_RECOVERY_ACTIVE'}
+            else {'MONITORING'}
+        if ($health -ne $lastHealth) {
+            if ($health -ne 'WATCH_ERROR_REQUIRES_INSPECTION') {
+                Write-SasBluetoothAutoHealth $evidenceRoot $health 'STATE_TRANSITION'
+            }
+            $lastHealth = $health
+        }
+        $results | ConvertTo-Json -Depth 7 -Compress
         if ($Command -eq 'auto-once') { break }
         Start-Sleep -Seconds $IntervalSeconds
     } while ($true)
