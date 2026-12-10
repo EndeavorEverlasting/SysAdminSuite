@@ -130,6 +130,12 @@ def discover(domain: str, query: str | None = None) -> dict:
                    "effect_class": g["effect"], "approval_required": g["requires_approval"],
                    "proof": g["proof"], "host_runtime_proved": False}
                   for g in policy["ordered_gates"]]
+        for operation in ("capabilities", "list"):
+            native.append({"tool_id": "bluetooth." + operation,
+                           "registered_command": policy["api_entrypoint"] + " " + operation,
+                           "capability": "HOST_WORKFLOW_ONLY", "effect_class": "LOCAL_READ_ONLY",
+                           "approval_required": False, "proof": "LOCAL_API_OBSERVATION_NOT_AUDIO",
+                           "host_runtime_proved": False})
         return {"schema_version": SCHEMA, "domain": domain, "route": "field-workflow",
                 "tools": native,
                 "next_gate": "HOST_ADMISSION_AND_PRIOR_ATTEMPT_REPLAY_CHECK",
@@ -145,11 +151,14 @@ def discover(domain: str, query: str | None = None) -> dict:
             if len(hits) > 1 and hits[0]["priority"] == hits[1]["priority"] and hits[0]["target"] != hits[1]["target"]:
                 raise NavigatorError("AMBIGUOUS_ROUTE")
             selected = hits[0]["target"]
-    if domain not in ("all", "harness", "evidence"):
+    valid_domains = ("all", "harness", "evidence", "android", "printer", "dock", "cc-reader", "cybernet", "deployment")
+    if domain not in valid_domains:
         raise NavigatorError("UNRECOGNIZED_DOMAIN")
     eligible = [v for v in commands.values() if domain == "all" or
                 (domain == "harness" and v["id"] in SAFE_EXECUTORS) or
-                (domain == "evidence" and ("evidence" in v["id"] or "context" in v["id"]))]
+                (domain == "evidence" and ("evidence" in v["id"] or "context" in v["id"])) or
+                (domain not in ("all", "harness", "evidence") and
+                 domain.replace("-", "") in (v["id"] + " " + str(v.get("purpose", ""))).lower().replace("-", ""))]
     return {"schema_version": SCHEMA, "domain": domain,
             "route": selected or ("repository-sprint" if domain in ("all", "harness") else "field-workflow"),
             "tools": [_descriptor(x, outcomes) for x in eligible],
@@ -296,7 +305,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="Existing SAS command tool navigator (read-only by default)")
     sub = parser.add_subparsers(dest="action", required=True)
     discover_p = sub.add_parser("discover")
-    discover_p.add_argument("--domain", choices=("all", "harness", "evidence", "bluetooth"), default="all")
+    discover_p.add_argument("--domain", choices=("all", "harness", "evidence", "bluetooth", "android", "printer", "dock", "cc-reader", "cybernet", "deployment"), default="all")
     discover_p.add_argument("--intent")
     describe_p = sub.add_parser("describe")
     describe_p.add_argument("tool_id")
