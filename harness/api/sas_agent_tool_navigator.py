@@ -162,9 +162,13 @@ def discover(domain: str, query: str | None = None) -> dict:
                  domain.replace("-", "") in (v["id"] + " " + str(v.get("purpose", ""))).lower().replace("-", ""))]
     tools = [_descriptor(x, outcomes) for x in eligible]
     if domain == "all":
-        # Low-context inventory; inspect one chosen registered ID with describe.
+        # Low-context inventory includes domain-owned field gates not yet in
+        # the generic command registry. Inspect an exact ID with describe.
         tools = [{"tool_id": x["tool_id"], "capability": x["capability"],
                   "requires_host_admission": x["requires_host_admission"]} for x in tools]
+        tools += [{"tool_id": x["tool_id"], "capability": x["capability"],
+                   "requires_host_admission": True}
+                  for x in discover("bluetooth")["tools"]]
     return {"schema_version": SCHEMA, "domain": domain,
             "route": selected or ("repository-sprint" if domain in ("all", "harness") else "field-workflow"),
             "tools": tools,
