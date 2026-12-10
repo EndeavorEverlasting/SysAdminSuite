@@ -15,6 +15,7 @@
       "blocking": true,
       "scope": [
         "harness/mcp/sas_agent_tools_server.py",
+        ".mcp.json", ".cursor/mcp.json", ".codex/config.toml",
         "Tests/survey/test_sas_agent_tools_mcp.py",
         "harness/api/sas_agent_tool_navigator.py",
         "mcp/local/servers.json",
