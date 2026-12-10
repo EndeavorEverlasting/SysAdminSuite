@@ -48,7 +48,7 @@ class SasMcpTests(unittest.TestCase):
         tools = data[1]["result"]["tools"]
         self.assertEqual({item["name"] for item in tools},
                          {"sas_tools_discover", "sas_tool_describe", "sas_attempt_admit",
-                          "sas_tool_run_offline"})
+                          "sas_invocation_verify", "sas_tool_run_offline"})
         self.assertTrue(all(item["inputSchema"]["additionalProperties"] is False for item in tools))
         speaker = json.loads(data[2]["result"]["content"][0]["text"])
         self.assertEqual(speaker["route"], "field-workflow")
@@ -99,7 +99,18 @@ class SasMcpTests(unittest.TestCase):
             self.assertFalse(fields["approval_granted_by_tool"])
             self.assertEqual(fields["execution_result"], "EXIT_ZERO")
             self.assertFalse(fields["physical_target_observed"])
-            self.assertNotIn(str(root), cp.stdout)
+            cp2, proof_data = exchange([message(9, "tools/call",
+                                                {"name": "sas_invocation_verify",
+                                                 "arguments": {"event_id": event_id,
+                                                               "finding_root": str(root)}})])
+            self.assertEqual(cp2.returncode, 0)
+            self.assertFalse(proof_data[0]["result"]["isError"], proof_data)
+            proof = json.loads(proof_data[0]["result"]["content"][0]["text"])
+            self.assertEqual(proof["event_integrity"], "VERIFIED_LOCAL_HASH_RECEIPT")
+            self.assertEqual(proof["output_integrity"], "VERIFIED_LOCAL_SHA256")
+            self.assertEqual(proof["current_source_binding"], "MATCH")
+            self.assertFalse(proof["remote_source_attestation"])
+            self.assertNotIn(str(root), cp.stdout + cp2.stdout)
 
     def test_replay_refuses_exhausted_action_before_offline_tool_launch(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -156,7 +167,7 @@ class SasMcpTests(unittest.TestCase):
         self.assertEqual(entry["status"], "implemented_local_stdio")
         self.assertEqual(entry["command"], "python -m " + MODULE)
         self.assertEqual(set(entry["allowed_apis"]), {"agent_tools.discover", "agent_tools.describe",
-                                                       "agent_tools.admit", "agent_tools.run_offline"})
+                                                       "agent_tools.admit", "agent_tools.verify", "agent_tools.run_offline"})
         api = json.loads((ROOT / "harness/api/sas-harness-api.json").read_text())
         self.assertTrue(set(entry["allowed_apis"]) <= {item["id"] for item in api["operations"]})
         for path in ("AGENTS.md", "CODEBASE_MAP.md", "harness/workflows/fresh-agent-intake.yaml",
