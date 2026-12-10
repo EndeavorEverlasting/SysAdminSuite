@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline repository-wide attempt-history admission fixtures; no host probing."""
 import importlib.util
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -79,11 +80,11 @@ class AttemptAdmissionTests(unittest.TestCase):
         self.assertEqual(engine.decide(request(effect="MUTATION"), [self.current]), "REQUIRES_OPERATOR_APPROVAL")
         self.assertEqual(engine.decide(request(effect="MUTATION"), [self.past]), "BLOCK_REPLAY")
         self.assertEqual(engine.decide(request(policy="VERIFIED_NEW_INCIDENT", effect="MUTATION"), []),
-                         "REQUIRES_OPERATOR_APPROVAL")
+                         "HISTORY_UNAVAILABLE")
 
     def test_missing_history_explicitly_unknown(self):
         self.assertEqual(engine.decide(request(), []), "HISTORY_UNAVAILABLE")
-        self.assertEqual(engine.decide(request(policy="VERIFIED_NEW_INCIDENT"), []), "ADMIT_READ_ONLY")
+        self.assertEqual(engine.decide(request(policy="VERIFIED_NEW_INCIDENT"), []), "HISTORY_UNAVAILABLE")
 
     def test_unknown_prior_same_precondition_fails_closed(self):
         uncertain = event("event.0005", "2026-12-09T21:00:00-05:00",
@@ -98,7 +99,11 @@ class AttemptAdmissionTests(unittest.TestCase):
             attempt = dict(self.past)
             attempt.pop("_time")
             attempt["finding"]["details"] = "private-rig-identity-DO_NOT_ECHO"
-            (private / "event.0001.json").write_text(json.dumps(attempt))
+            raw = (json.dumps(attempt, sort_keys=True, separators=(",", ":"), ensure_ascii=False) + "\n").encode("utf-8")
+            (private / "event.0001.json").write_bytes(raw)
+            receipts = base / "Findings" / "receipts"
+            receipts.mkdir()
+            (receipts / "event.0001.json").write_text(json.dumps({"event_sha256": hashlib.sha256(raw).hexdigest(), "private_evidence_state": "PERSISTED_LOCAL"}))
             req = base / "request.json"
             req.write_text(json.dumps(request()))
             result = subprocess.run([sys.executable, str(SCRIPT), "--request", str(req), "--finding-root",
