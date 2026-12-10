@@ -26,6 +26,13 @@ Use this map to load only the files needed for a task.
 - `Report-KronosClocks.cmd` → `GetInfo/Open-KronosClockBatch.ps1` (checkout and network admission) → `GetInfo/Start-KronosClockBatch.ps1` → `GetInfo/Get-KronosClockInfo.ps1` is the technician batch path. `GetInfo/KronosClockBatch.psm1` owns exact evidence reconciliation and bounded read-only network checks.
 - [Kronos clock batch field guide](docs/field/KRONOS-CLOCK-BATCH.md) defines inputs, report states and private output locations. The collector also supports the existing probe and saved-inventory modes.
 
+## Native local agent tool navigation and provenance
+
+- `harness/api/sas_agent_tool_navigator.py` is the executable JSON CLI for `discover --domain all|harness|evidence|bluetooth`, `describe TOOL_ID`, `admit --request PRIVATE_JSON` and `run TOOL_ID`. It reads existing `harness-command-registry.json`, outcome/artifact registries, the agent routing manifest and Bluetooth field contract. The offline `run` verb is restricted to reviewed repository-read-only Python validators; it never executes arbitrary command strings.
+- Actual invocations write their stdout/stderr into private `Findings/tool-output` and emit a hashed `sas-finding-event/v1` through existing `sas_finding_ingest.py`. The result identifies the registered tool ID, local source hash, current Git HEAD when resolvable, effect class and actual exit status; caller identity is **unverified**, and host/physical acceptance is **unproven**.
+- Windows field commands remain discoverable using existing canonical front doors (Bluetooth `Recover-BluetoothPeripheral.cmd`, `SasBluetooth.cmd`, dock, printer and other routes), but are **not executed** by the offline adapter without owning host-freshness, identity and approval gates. Use `Tests/survey/test_sas_agent_tool_navigator.py` and the existing SAS Finding Continuity CI.
+- This extends the repository-wide attempt admission of #583/#584, with concrete tool execution owned by #585. It does not replace the Field Workflow or MoonWake Sixth Gear release runner.
+
 ## Repository-wide incident continuity and non-repetition admission
 
 - `docs/plans/repository-wide-incident-continuity-20261209.plan.md` is the canonical **cross-domain** recovery lifecycle (not a Bluetooth-only handoff).
