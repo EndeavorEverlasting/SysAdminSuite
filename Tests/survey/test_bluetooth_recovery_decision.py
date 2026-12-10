@@ -64,7 +64,8 @@ class BluetoothDecisionTests(unittest.TestCase):
         self.assertEqual(decide(s)["next_action"], "VERIFY_AUDIBLE_AUDIO")
         self.assertFalse(decide(s)["terminal"])
         s["audible_playback"] = "YES"
-        self.assertTrue(decide(s)["terminal"])
+        self.assertEqual(decide(s)["next_action"], "REQUEST_INDEPENDENT_AUDIO_ACCEPTANCE")
+        self.assertFalse(decide(s)["terminal"])
 
     def test_ambiguity_and_mouse_safety_hold(self):
         self.assertEqual(decide(snapshot(target_identity_matched="UNKNOWN"))["next_action"], "TRACE_TARGET")
