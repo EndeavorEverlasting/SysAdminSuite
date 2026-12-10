@@ -26,6 +26,12 @@ Use this map to load only the files needed for a task.
 - `Report-KronosClocks.cmd` → `GetInfo/Open-KronosClockBatch.ps1` (checkout and network admission) → `GetInfo/Start-KronosClockBatch.ps1` → `GetInfo/Get-KronosClockInfo.ps1` is the technician batch path. `GetInfo/KronosClockBatch.psm1` owns exact evidence reconciliation and bounded read-only network checks.
 - [Kronos clock batch field guide](docs/field/KRONOS-CLOCK-BATCH.md) defines inputs, report states and private output locations. The collector also supports the existing probe and saved-inventory modes.
 
+## Windows Services, Intel driver and Bluetooth source-pinned local inspections
+
+- `sas_host_inspect` is an actual registered on-demand MCP entry in the **existing** `harness/mcp/sas_agent_tools_server.py`. It delegates only to `harness/api/sas_host_adapter.py` and `scripts/Get-SasHostEvidence.ps1`; domain is exactly `bluetooth`, `windows-services`, or `intel-drivers`. Bluetooth preserves the saved paired/disconnected distinction using existing `SasBluetooth.cmd capabilities/list`, never the Add Device dialog. Windows Services reads local `Win32_Service`; Intel reads `Win32_PnPSignedDriver`. No installation, service start/stop, reset, pairing, driver or power-policy changes.
+- Windows and the exact current local Git HEAD are mandatory; unsupported/stale states HOLD. Local raw identifiers and logs go only to the original private Findings producer; MCP returns a sanitized count and opaque event ID. Verify the private receipt with `sas_invocation_verify`. The caller's self-provided local HEAD and finding hash are not trusted human/agent provenance; audio/physical functionality remains unproven.
+- `python Tests/survey/test_sas_host_adapter.py` exercises positive mocked invocation, no-raw-data, invalid-domain/source, non-Windows, fail-closed and no-mutation fixtures. GitHub CI separately parses Windows PowerShell source; actual user Windows host execution requires authenticated client consumption and normal local admission, not a simulated Windows fixture.
+
 ## Eighth Gear toolset certification and local agent economics
 
 - Local source evaluator: `python -m harness.api.sas_agent_tool_eval evaluate`, actual n-sample p50/p95/p99: `python -m harness.api.sas_agent_tool_eval benchmark --iterations 20`, host/project file readiness: `python -m harness.api.sas_agent_tool_eval readiness`. The same tools are exposed through the existing on-demand MCP server as `sas_tools_evaluate`, `sas_tools_benchmark`, `sas_local_readiness`; no new daemon or evidence owner.

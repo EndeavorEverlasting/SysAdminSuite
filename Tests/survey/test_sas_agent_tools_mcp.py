@@ -49,7 +49,8 @@ class SasMcpTests(unittest.TestCase):
         self.assertEqual({item["name"] for item in tools},
                          {"sas_tools_discover", "sas_tool_describe", "sas_attempt_admit",
                           "sas_invocation_verify", "sas_tool_run_offline",
-                          "sas_tools_evaluate", "sas_tools_benchmark", "sas_local_readiness"})
+                          "sas_tools_evaluate", "sas_tools_benchmark", "sas_local_readiness",
+                          "sas_host_inspect"})
         self.assertTrue(all(item["inputSchema"]["additionalProperties"] is False for item in tools))
         speaker = json.loads(data[2]["result"]["content"][0]["text"])
         self.assertEqual(speaker["route"], "field-workflow")
@@ -58,6 +59,21 @@ class SasMcpTests(unittest.TestCase):
         self.assertEqual(json.loads(data[3]["result"]["content"][0]["text"])["capability"],
                          "EXECUTABLE_OFFLINE")
         self.assertEqual(data[4]["result"], {})
+
+    def test_windows_host_inspector_holds_without_windows_proof(self):
+        cp, data = exchange([
+            message(1, "tools/call", {"name": "sas_host_inspect",
+                "arguments": {"domain": "intel-drivers", "expected_source_head": "a" * 40}}),
+            message(2, "tools/call", {"name": "sas_host_inspect",
+                "arguments": {"domain": "restart-service", "expected_source_head": "a" * 40}}),
+            message(3, "tools/call", {"name": "sas_host_inspect",
+                "arguments": {"domain": "windows-services", "expected_source_head": "HEAD"}}),
+        ])
+        self.assertEqual(cp.returncode, 0, cp.stderr)
+        self.assertEqual(len(data), 3)
+        self.assertTrue(all(item["result"]["isError"] for item in data))
+        self.assertNotIn("DeviceName", str(data))
+        self.assertNotIn("Start-Service", str(data))
 
     def test_unknown_and_mutating_tools_never_execute(self):
         cp, responses = exchange([
