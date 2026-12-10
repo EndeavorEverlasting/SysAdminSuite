@@ -198,7 +198,7 @@ def project(manifest: dict, observations: list[dict] | None = None, *,
     coverage = []
     for platform in platforms:
         pid = platform["id"]
-        applicable = [r for r in rows for c in r["platforms"]
+        applicable = [c for r in rows for c in r["platforms"]
                       if c["platform_id"] == pid and c["applicability"] == "APPLICABLE"]
         unknown = sum(f["applicability"][pid] == "UNKNOWN" for f in features)
         admitted = sum(c["evidence_admission"] == "QUALIFIED" for c in applicable)
