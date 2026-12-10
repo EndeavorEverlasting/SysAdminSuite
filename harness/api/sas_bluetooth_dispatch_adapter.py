@@ -78,11 +78,56 @@ def consume(receipt: dict) -> dict:
             'requires_trusted_host_readback': True, 'runtime_executed': False}
 
 
+
+def _current_canonical_checkout(runner) -> bool:
+    """Read-only path and independent live origin HEAD probe; never git fetch/merge."""
+    resolver = ROOT / 'scripts' / 'Resolve-SasCanonicalDevelopmentPath.ps1'
+    if not resolver.is_file() or resolver.is_symlink():
+        return False
+
+    def call(argv, timeout=20):
+        try:
+            return runner(argv, cwd=str(ROOT), timeout=timeout, shell=False,
+                          capture_output=True, text=True)
+        except (OSError, subprocess.TimeoutExpired):
+            return None
+
+    path = call(['powershell.exe', '-NoProfile', '-NonInteractive', '-File',
+                 str(resolver), '-CandidatePath', str(ROOT), '-RequireCheckout', '-AsJson'])
+    try:
+        if not path or path.returncode != 0 or json.loads(path.stdout).get('candidate_classification') != 'CANONICAL_DEVELOPMENT':
+            return False
+    except (ValueError, AttributeError, TypeError):
+        return False
+    def git(*args):
+        return call(['git', '-C', str(ROOT), *args])
+
+    status = git('status', '--porcelain')
+    if not status or status.returncode != 0 or status.stdout.strip():
+        return False
+    branch = git('branch', '--show-current')
+    if not branch or branch.returncode != 0 or branch.stdout.strip() != 'main':
+        return False
+    remote = git('ls-remote', '--symref', 'origin', 'HEAD')
+    if not remote or remote.returncode != 0:
+        return False
+    parts = remote.stdout.strip().splitlines()
+    if len(parts) != 2 or parts[0].split() != ['ref:', 'refs/heads/main', 'HEAD']:
+        return False
+    sha = parts[1].split()
+    if len(sha) != 2 or sha[1] != 'HEAD' or not re.fullmatch(r'[0-9a-f]{40}', sha[0]):
+        return False
+    local = git('rev-parse', 'HEAD')
+    return bool(local and local.returncode == 0 and local.stdout.strip() == sha[0])
+
+
 def probe_capabilities(*, runner=subprocess.run, os_name: str | None = None) -> dict:
     """One bounded exact read-only local tool invocation, with injectable runner."""
     if (os_name or os.name) != 'nt':
         return {'status': 'HOST_UNAVAILABLE', 'runtime_executed': False}
     entry = ROOT / 'SasBluetooth.cmd'
+    if not _current_canonical_checkout(runner):
+        return {'status': 'CHECKOUT_FRESHNESS_NOT_VERIFIED', 'runtime_executed': False}
     if not entry.is_file() or entry.is_symlink():
         return {'status': 'UNTRUSTED_OR_MISSING_FRONT_DOOR', 'runtime_executed': False}
     try:
