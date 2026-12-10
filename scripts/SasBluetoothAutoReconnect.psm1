@@ -42,8 +42,22 @@ function Invoke-SasBluetoothAutoTask([string]$Mode, [string]$ScriptPath, [int]$I
         throw 'TASK_NAME_COLLISION_OR_DIFFERENT_RELEASE: manual reconciliation required'
     }
     if ($Mode -eq 'auto-remove') {
-        if ($existing) { Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction Stop }
-        [pscustomobject]@{Status='REMOVED_OR_ABSENT'; TaskName=$name}
+        if ($existing) {
+            # Non-deletion invariant: archive the owned task before any removal.
+            $archiveRoot = Join-Path (Split-Path $ProfilePath -Parent) 'TaskArchive'
+            New-Item -ItemType Directory -Path $archiveRoot -Force -ErrorAction Stop | Out-Null
+            $archive = Join-Path $archiveRoot ($name + '-' + [guid]::NewGuid().ToString('N') + '.xml')
+            $xml = Export-ScheduledTask -TaskName $name -ErrorAction Stop
+            [IO.File]::WriteAllText($archive, $xml, [Text.Encoding]::UTF8)
+            if ([IO.File]::ReadAllText($archive, [Text.Encoding]::UTF8) -cne $xml) {
+                throw 'TASK_ARCHIVE_READBACK_FAILED_NO_REMOVAL'
+            }
+            if ([string]$existing.State -eq 'Running') {
+                Stop-ScheduledTask -TaskName $name -ErrorAction Stop
+            }
+            Unregister-ScheduledTask -TaskName $name -Confirm:$false -ErrorAction Stop
+        }
+        [pscustomobject]@{Status='REMOVED_OR_ABSENT'; TaskName=$name; ArchivedBeforeRemoval=($null -ne $existing)}
         return
     }
     if ($existing) {
