@@ -71,12 +71,12 @@ def evaluate(data: dict) -> dict:
     grant = ok("OPERATOR_APPROVAL", "LOCAL_INTERACTIVE_CONFIRMED")
     paired = (source and grant and data.get("Action") == "execute" and ok("UNPAIR") and ok("ASSOCIATION_ABSENCE")
               and ok("FRESH_DISCOVERY") and ok("FRESH_PAIR")
-              and ok("FINAL_PAIRING") and data.get("Result") == "PAIRING_RECOVERED_PHYSICAL_AUDIO_PENDING" and parsed.get("STALE_PEER_EVICTION") in {"PASS", "NOT_EXERCISED"} and ok("PROTECTED_INPUT",
+              and ok("FINAL_PAIRING") and ok("AUDIO_ENDPOINT", "CANDIDATE_NOT_PHYSICAL_PROOF") and data.get("Result") == "PAIRING_RECOVERED_PHYSICAL_AUDIO_PENDING" and parsed.get("STALE_PEER_EVICTION") in {"PASS", "NOT_EXERCISED"} and ok("PROTECTED_INPUT",
                                              "PRESENT_NOT_PHYSICALLY_CONFIRMED"))
     evicted = (source and grant and data.get("Action") == "execute" and ok("CACHE_BACKUP")
                and ok("STALE_PEER_EVICTION") and ok("ASSOCIATION_ABSENCE")
                and ok("FRESH_DISCOVERY") and ok("FRESH_PAIR")
-               and ok("FINAL_PAIRING") and data.get("Result") == "PAIRING_RECOVERED_PHYSICAL_AUDIO_PENDING" and ok("PROTECTED_INPUT",
+               and ok("FINAL_PAIRING") and ok("AUDIO_ENDPOINT", "CANDIDATE_NOT_PHYSICAL_PROOF") and data.get("Result") == "PAIRING_RECOVERED_PHYSICAL_AUDIO_PENDING" and ok("PROTECTED_INPUT",
                                               "PRESENT_NOT_PHYSICALLY_CONFIRMED"))
     # The operator's original stale-cache fault needs actual cache eviction.
     full_stale = evicted and data.get("Result") == "PAIRING_RECOVERED_PHYSICAL_AUDIO_PENDING"
