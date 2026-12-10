@@ -107,6 +107,12 @@ private/public splitting, failure isolation, and safe CLI output only.
 It does **not** prove unattended ingestion of future conversations, Drive
 synced state, Windows field behavior, or hosted Git integration.
 
+## Invalid historical typed event recovery
+
+The current producer now rejects malformed `finding.measurements.attempt_v1` or `precondition_v1` **before** writing any private event or hash receipt. The admission reader calls the same shared `harness/api/sas_attempt_types.py` validator for previously recorded events, including unrelated incidents. If a preexisting invalid typed event exists, the reader fails closed with `EVIDENCE_INVALID`. It must **not silently skip that event** or interpret a corrected new event as permission to ignore the old corrupt record.
+
+An approved recovery must preserve the original event and receipt bytes and verified hashes in an operator-private recoverable archive, inspect the exact invalid typed field without publishing it, append a compliant corrected event with a distinct immutable event ID and explicit link to the archival receipt, and only then **with explicit operator authority** exclude the archived invalid event from the active reader's private event directory. Verify the archive and restored valid admission state before calling the recovery complete. Do not delete/overwrite the original, auto-quarantine on a parser failure, or claim that this repository branch performed any such local archival. Without the backup, approval, and current host evidence, status remains `LEGACY_TYPED_EVENT_REQUIRES_REVIEW`, not `PASS`.
+
 ## Repository-wide attempt replay admission — read-only consumer
 
 The existing `sas_finding_ingest.py` producer also admits synthetic/private incident attempt facts as **normal** `sas-finding-event/v1` events. The `finding.measurements` object may include `attempt_v1` (typed action, incident, preconditions SHA-256, outcome) or a later `precondition_v1` (typed incident and changed preconditions hash). No duplicate ledger is created. Full shapes, boundaries, workflow inheritance and consumer-facing statuses are in [the canonical repository-wide plan](plans/repository-wide-incident-continuity-20261209.plan.md).
