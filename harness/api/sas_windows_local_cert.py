@@ -54,8 +54,8 @@ def _exchange(messages: list[dict], timeout: int = 125) -> list[dict]:
         records = [json.loads(s) for s in proc.stdout.splitlines()]
     except (ValueError, UnicodeError):
         raise CertificationHold("MCP_PROTOCOL_INVALID") from None
-    if len(records) != len(messages) or any(x.get("jsonrpc") != "2.0"
-                                            for x in records):
+    if len(records) != len(messages) or any(not isinstance(x, dict)
+                                            or x.get("jsonrpc") != "2.0" for x in records):
         raise CertificationHold("MCP_RESPONSE_COUNT_MISMATCH")
     return records
 
@@ -69,7 +69,7 @@ def _rpc(name: str, args: dict) -> dict:
         if result.get("isError") is True:
             raise CertificationHold("MCP_TOOL_BLOCKED")
         return json.loads(result["content"][0]["text"])
-    except (KeyError, TypeError, IndexError, ValueError):
+    except (KeyError, TypeError, IndexError, ValueError, AttributeError):
         raise CertificationHold("MCP_TOOL_RESPONSE_INVALID") from None
 
 
@@ -169,6 +169,7 @@ def certify(expected_head: str, domains: tuple[str, ...],
     platform = ("github-windows-runner" if os.environ.get("GITHUB_ACTIONS") == "true"
                 else "local-windows-host")
     results: list[dict] = []
+    attempts_started = 0
     events: list[dict] = []
     candidates: list[dict] = []
     for domain in domains:
@@ -179,6 +180,7 @@ def certify(expected_head: str, domains: tuple[str, ...],
         proof_fingerprint = None
         for _ in range(samples):
             try:
+                attempts_started += 1
                 observed = _rpc("sas_host_inspect",
                                 {"domain": domain, "expected_source_head": expected_head})
                 event = observed.get("private_event_id")
@@ -236,8 +238,11 @@ def certify(expected_head: str, domains: tuple[str, ...],
         "platform_id": platform,
         "domains_requested": len(domains), "domains_passed": sum(
             r["status"] == "OBSERVED_READ_ONLY" for r in results),
-        "sample_attempts": len(domains) * samples,
+        "samples_requested_total": len(domains) * samples,
+        "sample_attempts": attempts_started,
         "sample_successes": sum(r["samples_passed"] for r in results),
+        "samples_failed_or_blocked": attempts_started - sum(r["samples_passed"] for r in results),
+        "samples_not_executed": len(domains) * samples - attempts_started,
         "domains": results,
         "host_process_observed": True, "original_host_identity_authenticated": False,
         "physical_bluetooth_audio_proven": False,
