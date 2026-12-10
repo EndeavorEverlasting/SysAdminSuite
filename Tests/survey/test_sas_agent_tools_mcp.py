@@ -201,7 +201,8 @@ class SasMcpTests(unittest.TestCase):
         self.assertEqual(entry["command"], "python -m " + MODULE)
         self.assertEqual(set(entry["allowed_apis"]), {"agent_tools.discover", "agent_tools.describe",
                                                        "agent_tools.admit", "agent_tools.verify", "agent_tools.run_offline",
-                                                       "agent_tools.evaluate", "agent_tools.benchmark", "agent_tools.readiness"})
+                                                       "agent_tools.evaluate", "agent_tools.benchmark", "agent_tools.readiness",
+                                                       "agent_tools.inspect_host"})
         api = json.loads((ROOT / "harness/api/sas-harness-api.json").read_text())
         self.assertTrue(set(entry["allowed_apis"]) <= {item["id"] for item in api["operations"]})
         for path in ("AGENTS.md", "CODEBASE_MAP.md", "harness/workflows/fresh-agent-intake.yaml",
