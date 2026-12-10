@@ -248,6 +248,15 @@ def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None
         raise NavigatorError("TIMEOUT_OUT_OF_BOUNDS")
     admission_state = "NOT_REQUESTED_NO_INCIDENT_CONTEXT"
     if admission_request is not None:
+        request_file = Path(admission_request)
+        if request_file.is_symlink() or not request_file.is_file() or request_file.stat().st_size > 4096:
+            raise NavigatorError("INVALID_PRIVATE_REQUEST")
+        try:
+            context = json.loads(request_file.read_text(encoding="utf-8"))
+        except (ValueError, UnicodeError, OSError) as exc:
+            raise NavigatorError("INVALID_PRIVATE_REQUEST") from exc
+        if not isinstance(context, dict) or context.get("action_id") != "tool." + tool_id:
+            raise NavigatorError("REPLAY_TOOL_IDENTITY_MISMATCH")
         admission_state = admit(admission_request, finding_root)["decision"]
         if admission_state != "ADMIT_READ_ONLY":
             raise NavigatorError("REPLAY_ADMISSION_" + admission_state)
