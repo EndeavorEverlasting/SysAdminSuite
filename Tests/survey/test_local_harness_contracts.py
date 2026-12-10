@@ -194,10 +194,20 @@ def test_local_mcp_catalog_only_exposes_allowed_apis():
         "sas-target-reduction",
         "sas-standard-tools",
         "sas-evidence-reporter",
+        "sas-agent-tool-navigator",
+    }
+    native = next(server for server in servers if server["id"] == "sas-agent-tool-navigator")
+    assert native["status"] == "implemented_local_stdio"
+    assert native["command"] == "python -m harness.mcp.sas_agent_tools_server"
+    assert (ROOT / "harness/mcp/sas_agent_tools_server.py").is_file()
+    assert set(native["allowed_apis"]) == {
+        "agent_tools.discover", "agent_tools.describe",
+        "agent_tools.admit", "agent_tools.run_offline"
     }
 
     for server in servers:
-        assert server["status"] == "planned"
+        if server["id"] != "sas-agent-tool-navigator":
+            assert server["status"] == "planned"
         assert server["command"].startswith("python -m harness.mcp."), server["id"]
         assert server["network_activity"] is False, server["id"]
         assert server["target_mutation"] is False, server["id"]
