@@ -2,6 +2,7 @@
 param(
     [Parameter(Position=0)][ValidateSet('capabilities','inspect','list','profile-save','profile-list','restore','watch','pair','ensure-service','restart','reenumerate','prepare')][string]$Command='capabilities',
     [string]$ExactName,[string]$DeviceId,[string]$ServiceName,[string]$InstanceId,[string]$Destination,
+    [switch]$NoEvidenceFile,
     [ValidateRange(10,3600)][int]$IntervalSeconds=30
 )
 $ErrorActionPreference='Stop'
@@ -96,7 +97,11 @@ try {
             New-Item -ItemType Directory -Path $run -Force | Out-Null
             Import-SasBluetoothHelper $run
             $mappings=[SasBluetoothPairing]::List().GetAwaiter().GetResult()
-            ConvertTo-Json -InputObject @($mappings) -Depth 5 | Tee-Object -FilePath (Join-Path $run 'mappings.json')
+            if ($NoEvidenceFile) {
+                ConvertTo-Json -InputObject @($mappings) -Depth 5
+            } else {
+                ConvertTo-Json -InputObject @($mappings) -Depth 5 | Tee-Object -FilePath (Join-Path $run 'mappings.json')
+            }
         }
         default {
             $actions=@{inspect='Inspect';'ensure-service'='EnsureServices';restart='RestartAdapter';reenumerate='ReenumerateAdapter'}

@@ -41,8 +41,28 @@ class HostAdapterTests(unittest.TestCase):
                 host.inspect("intel-drivers", SHA)
             run.assert_not_called()
 
+    def test_dirty_tracked_script_is_denied_before_device_observation(self):
+        with mock.patch.object(host, "_is_windows", return_value=True), \
+             mock.patch.object(host.navigator, "_git_head", return_value={
+                 "source_revision": SHA, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}), \
+             mock.patch.object(host, "_require_clean_tracked_checkout",
+                 side_effect=host.navigator.NavigatorError("DIRTY_TRACKED_CHECKOUT")), \
+             mock.patch.object(host.subprocess, "run") as run:
+            with self.assertRaisesRegex(host.navigator.NavigatorError, "DIRTY_TRACKED_CHECKOUT"):
+                host.inspect("windows-services", SHA)
+            run.assert_not_called()
+
+    def test_existing_bluetooth_list_has_no_extra_raw_evidence_copy(self):
+        ps = (ROOT / "scripts/SasBluetooth.ps1").read_text()
+        collector = (ROOT / "scripts/Get-SasHostEvidence.ps1").read_text()
+        self.assertIn("[switch]$NoEvidenceFile", ps)
+        self.assertIn("if ($NoEvidenceFile)", ps)
+        self.assertIn("list -NoEvidenceFile", collector)
+        self.assertIn("mappings.json", ps, "legacy explicit raw-list path must remain backward-compatible")
+
     def test_source_head_mismatch_blocks_before_any_probe(self):
         with mock.patch.object(host, "_is_windows", return_value=True), \
+             mock.patch.object(host, "_require_clean_tracked_checkout"), \
              mock.patch.object(host.navigator, "_git_head", return_value={
                  "source_revision": "b" * 40, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}), \
              mock.patch.object(host.subprocess, "run") as run:
@@ -106,6 +126,7 @@ class HostAdapterTests(unittest.TestCase):
 
     def test_error_exit_is_not_a_success_receipt(self):
         with mock.patch.object(host, "_is_windows", return_value=True), \
+             mock.patch.object(host, "_require_clean_tracked_checkout"), \
              mock.patch.object(host.navigator, "_git_head", return_value={
                  "source_revision": SHA, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}), \
              mock.patch.object(host.subprocess, "run", return_value=completed("Bluetooth", exit_code=2)), \
@@ -115,6 +136,7 @@ class HostAdapterTests(unittest.TestCase):
 
     def test_fabricated_mutation_or_wrong_domain_never_passes(self):
         with mock.patch.object(host, "_is_windows", return_value=True), \
+             mock.patch.object(host, "_require_clean_tracked_checkout"), \
              mock.patch.object(host.navigator, "_git_head", return_value={
                  "source_revision": SHA, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}), \
              mock.patch.object(host.navigator, "_ingest_private", return_value=("tool-invoke-" + "3" * 32, "RECORDED_PRIVATE")):
@@ -126,6 +148,7 @@ class HostAdapterTests(unittest.TestCase):
 
     def test_empty_and_oversized_output_are_holds(self):
         with mock.patch.object(host, "_is_windows", return_value=True), \
+             mock.patch.object(host, "_require_clean_tracked_checkout"), \
              mock.patch.object(host.navigator, "_git_head", return_value={
                  "source_revision": SHA, "source_revision_proof": "LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED"}):
             for payload, reason in ((b"", "WINDOWS_PROBE_EMPTY_OUTPUT"),

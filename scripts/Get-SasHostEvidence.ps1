@@ -25,7 +25,9 @@ try {
             }
             $capabilities = (& $front capabilities 2>$null | Out-String).Trim()
             if ($LASTEXITCODE -ne 0 -or -not $capabilities) { throw 'BLUETOOTH_CAPABILITIES_UNAVAILABLE' }
-            $paired = (& $front list 2>$null | Out-String).Trim()
+            # Reuse the same saved/paired device helper without its legacy
+            # secondary raw mappings.json copy; the Findings receipt is owner.
+            $paired = (& $front list -NoEvidenceFile 2>$null | Out-String).Trim()
             if ($LASTEXITCODE -ne 0 -or -not $paired) { throw 'BLUETOOTH_MAPPING_UNAVAILABLE' }
             $records = @(
                 [pscustomobject]@{ Kind = 'capabilities'; Json = $capabilities },

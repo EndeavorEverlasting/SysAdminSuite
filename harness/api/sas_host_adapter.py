@@ -30,6 +30,22 @@ def _is_windows() -> bool:
     return os.name == "nt"
 
 
+def _require_clean_tracked_checkout() -> None:
+    """Never bind modified working-tree scripts to a clean Git commit ID."""
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(ROOT), "status", "--porcelain", "--untracked-files=no"],
+            cwd=ROOT, capture_output=True, text=True, check=False, timeout=12,
+            shell=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise navigator.NavigatorError("LOCAL_SOURCE_INTEGRITY_UNAVAILABLE") from exc
+    if result.returncode != 0:
+        raise navigator.NavigatorError("LOCAL_SOURCE_INTEGRITY_UNAVAILABLE")
+    if result.stdout.strip():
+        raise navigator.NavigatorError("DIRTY_TRACKED_CHECKOUT")
+
+
 def inspect(domain: str, expected_source_head: str) -> dict:
     """Inspect one local host domain, storing full output privately, returning no IDs."""
     if not isinstance(domain, str) or domain not in DOMAINS:
@@ -41,6 +57,7 @@ def inspect(domain: str, expected_source_head: str) -> dict:
     source = navigator._git_head()
     if source["source_revision"] != expected_source_head:
         raise navigator.NavigatorError("SOURCE_HEAD_MISMATCH")
+    _require_clean_tracked_checkout()
     if SCRIPT.is_symlink() or not SCRIPT.is_file() or ROOT.resolve() not in SCRIPT.resolve().parents:
         raise navigator.NavigatorError("CANONICAL_SOURCE_UNAVAILABLE")
 

@@ -259,7 +259,9 @@ def _ingest_private(tool_id: str, result: dict, output_bytes: bytes, finding_roo
         "proof_level": "observed_runtime",
         "privacy": "private_operational",
         "finding": {
-            "summary": "A registered offline agent tool command was invoked",
+            "summary": ("A registered Windows read-only host inspector was invoked"
+                        if result.get("execution_adapter") == "EXACT_REGISTERED_WINDOWS_READ_ONLY"
+                        else "A registered offline agent tool command was invoked"),
             "measurements": {"tool_invocation_v1": result}
         }
     }
