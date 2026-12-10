@@ -72,14 +72,54 @@ class DispatchAdapterTests(unittest.TestCase):
         run.assert_not_called()
 
     def test_native_read_only_argv(self):
-        run=Mock(return_value=Mock(returncode=0, stdout='private inventory'))
-        # The shipped repo has SasBluetooth.cmd; test against the real canonical root.
+        sha='a'*40
+        replies=iter([
+            Mock(returncode=0,stdout=json.dumps({'candidate_classification':'CANONICAL_DEVELOPMENT'})),
+            Mock(returncode=0,stdout=''),
+            Mock(returncode=0,stdout='main\n'),
+            Mock(returncode=0,stdout='ref: refs/heads/main\tHEAD\n'+sha+'\tHEAD\n'),
+            Mock(returncode=0,stdout=sha+'\n'),
+            Mock(returncode=0,stdout='private inventory'),
+        ])
+        run=Mock(side_effect=lambda *a,**kw:next(replies))
+        resolver=mod.ROOT/'scripts/Resolve-SasCanonicalDevelopmentPath.ps1'
         self.assertTrue((mod.ROOT/'SasBluetooth.cmd').is_file())
+        self.assertTrue(resolver.is_file())
         r=mod.probe_capabilities(runner=run,os_name='nt')
         self.assertTrue(r['runtime_executed'])
         self.assertNotIn('private inventory',json.dumps(r))
-        self.assertEqual(run.call_args.args[0][-1],'capabilities')
-        self.assertFalse(run.call_args.kwargs['shell'])
+        self.assertEqual(run.call_args_list[-1].args[0][-1],'capabilities')
+        self.assertEqual(run.call_count,6)
+        self.assertTrue(all(not call.kwargs['shell'] for call in run.call_args_list))
+
+
+    def test_stale_remote_or_dirty_checkout_blocks_probe(self):
+        sha='b'*40
+        examples=[
+            [Mock(returncode=0,stdout=json.dumps({'candidate_classification':'CANONICAL_DEVELOPMENT'})),
+             Mock(returncode=0,stdout=' M scripts/SasBluetooth.ps1')],
+            [Mock(returncode=0,stdout=json.dumps({'candidate_classification':'CANONICAL_DEVELOPMENT'})),
+             Mock(returncode=0,stdout=''),Mock(returncode=0,stdout='main\n'),
+             Mock(returncode=0,stdout='ref: refs/heads/main\tHEAD\n'+sha+'\tHEAD\n'),
+             Mock(returncode=0,stdout='a'*40+'\n')],
+            [Mock(returncode=0,stdout=json.dumps({'candidate_classification':'NONCANONICAL'}))],
+        ]
+        for replies in examples:
+            runner=Mock(side_effect=iter(replies))
+            result=mod.probe_capabilities(runner=runner,os_name='nt')
+            self.assertEqual(result['status'],'CHECKOUT_FRESHNESS_NOT_VERIFIED')
+            self.assertFalse(result['runtime_executed'])
+            self.assertFalse(any(c.args[0][-1]=='capabilities' for c in runner.call_args_list))
+
+    def test_no_remote_currentness_when_offline(self):
+        replies=iter([
+            Mock(returncode=0,stdout=json.dumps({'candidate_classification':'CANONICAL_DEVELOPMENT'})),
+            Mock(returncode=0,stdout=''),Mock(returncode=0,stdout='main\n'),
+            Mock(returncode=128,stdout=''),
+        ])
+        runner=Mock(side_effect=lambda *a,**kw:next(replies))
+        self.assertEqual(mod.probe_capabilities(runner=runner,os_name='nt')['status'],
+                         'CHECKOUT_FRESHNESS_NOT_VERIFIED')
 
     def test_not_a_task_runner_or_pairing(self):
         plan=mod.consume(payload())
