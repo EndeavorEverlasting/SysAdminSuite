@@ -114,6 +114,17 @@ class BluetoothDecisionTests(unittest.TestCase):
         s = snapshot(); s["friendly_name"] = "Sine"
         with self.assertRaises(DecisionError): decide(s)
 
+    def test_durable_source_receipt_matches_native_file(self):
+        import hashlib
+        source = ROOT / "harness/api/sas_bluetooth_recovery_decision.py"
+        receipt = json.loads((ROOT / "harness/evals/bluetooth-two-path-source-certification-20261210.json").read_text(encoding="utf-8"))
+        raw = source.read_bytes()
+        actual_blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
+        self.assertEqual(receipt["source"]["sha256"], hashlib.sha256(raw).hexdigest())
+        self.assertEqual(receipt["source"]["git_blob_sha1"], actual_blob)
+        self.assertEqual(receipt["source"]["path"], "harness/api/sas_bluetooth_recovery_decision.py")
+        self.assertEqual(receipt["host_impact"], "NONE")
+
     def test_cli_structured_and_fail_closed(self):
         p = subprocess.run([sys.executable, str(ROOT/"harness/api/sas_bluetooth_recovery_decision.py")],
                            input=json.dumps(snapshot()), text=True, capture_output=True)
