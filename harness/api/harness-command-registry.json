@@ -3,6 +3,33 @@
   "repository": "EndeavorEverlasting/SysAdminSuite",
   "commands": [
     {
+      "id": "sas-agent-tool-eval",
+      "kind": "run",
+      "command": "python harness/api/sas_agent_tool_eval.py evaluate",
+      "source_of_truth": "harness/api/sas_agent_tool_eval.py",
+      "mutation": "repository_read_only",
+      "network": false,
+      "purpose": "Native local MCP tool sas_tools_evaluate: exact source catalog completeness, host-boundary refusal and policy checks; not device repair."
+    },
+    {
+      "id": "sas-agent-tool-benchmark",
+      "kind": "run",
+      "command": "python harness/api/sas_agent_tool_eval.py benchmark --iterations 10",
+      "source_of_truth": "harness/api/sas_agent_tool_eval.py",
+      "mutation": "repository_read_only",
+      "network": false,
+      "purpose": "Native local MCP tool sas_tools_benchmark: actual bounded Python p50/p95/p99 read-only discovery and describe latency; no fabricated performance SLA."
+    },
+    {
+      "id": "sas-agent-local-readiness",
+      "kind": "run",
+      "command": "python harness/api/sas_agent_tool_eval.py readiness",
+      "source_of_truth": "harness/api/sas_agent_tool_eval.py",
+      "mutation": "repository_read_only",
+      "network": false,
+      "purpose": "Native local MCP tool sas_local_readiness: source/client/PowerShell availability without host probe or mutation."
+    },
+    {
       "id": "dock-incident-capture",
       "kind": "run",
       "command": "Capture-DockIncident.cmd",
