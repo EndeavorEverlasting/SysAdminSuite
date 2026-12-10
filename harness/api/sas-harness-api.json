@@ -17,6 +17,85 @@
   ],
   "operations": [
     {
+      "id": "agent_tools.discover",
+      "summary": "Enumerate registered SAS tools and exact capability/host proof levels through the on-demand local MCP navigator.",
+      "mode": "local_read",
+      "network_activity": false,
+      "target_mutation": false,
+      "inputs": [
+        "harness/api/harness-command-registry.json",
+        "harness/api/agent-routing-manifest.json",
+        "optional_intent"
+      ],
+      "outputs": [
+        "registered_tool_catalog.json"
+      ],
+      "guardrails": [
+        "No_arbitrary_command_execution",
+        "Existing_registries_are_authority",
+        "No_host_mutation",
+        "Default_local_only"
+      ]
+    },
+    {
+      "id": "agent_tools.describe",
+      "summary": "Describe one exact registered tool ID, canonical command, effect classification and existing owner.",
+      "mode": "local_read",
+      "network_activity": false,
+      "target_mutation": false,
+      "inputs": [
+        "registered_tool_id"
+      ],
+      "outputs": [
+        "registered_tool_descriptor.json"
+      ],
+      "guardrails": [
+        "No_unregistered_tool",
+        "No_effect_inference",
+        "No_execution"
+      ]
+    },
+    {
+      "id": "agent_tools.admit",
+      "summary": "Evaluate private existing SAS attempt receipts before a repeated action; no target change.",
+      "mode": "local_read",
+      "network_activity": false,
+      "target_mutation": false,
+      "inputs": [
+        "private_attempt_admission_request",
+        "optional_private_findings_root"
+      ],
+      "outputs": [
+        "attempt_admission_decision.json"
+      ],
+      "guardrails": [
+        "Existing_private_finding_store",
+        "Fail_closed_missing_history",
+        "No_mutation_authority"
+      ]
+    },
+    {
+      "id": "agent_tools.run_offline",
+      "summary": "Execute an allowlisted existing offline repository validator with actual private invocation provenance; not a generic shell.",
+      "mode": "local_transform",
+      "network_activity": false,
+      "target_mutation": false,
+      "inputs": [
+        "exact_offline_tool_id",
+        "optional_private_findings_root",
+        "optional_attempt_admission_request"
+      ],
+      "outputs": [
+        "private_sas_finding_event_and_digest_receipt"
+      ],
+      "guardrails": [
+        "Exact_allowlisted_registered_validator",
+        "No_generic_shell_or_network",
+        "Private_output_and_provenance",
+        "Host_field_tools_approval_gated"
+      ]
+    },
+    {
       "id": "target_reduction.plan",
       "summary": "Classify prior probe results into reduced targets, retry candidates, review rows, out-of-scope rows, and location/subnet candidates.",
       "mode": "local_transform",
