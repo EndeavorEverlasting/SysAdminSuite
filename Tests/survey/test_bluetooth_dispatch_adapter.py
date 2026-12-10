@@ -77,6 +77,7 @@ class DispatchAdapterTests(unittest.TestCase):
             Mock(returncode=0,stdout=json.dumps({'candidate_classification':'CANONICAL_DEVELOPMENT'})),
             Mock(returncode=0,stdout=''),
             Mock(returncode=0,stdout='main\n'),
+            Mock(returncode=0,stdout='https://github.com/EndeavorEverlasting/SysAdminSuite.git\n'),
             Mock(returncode=0,stdout='ref: refs/heads/main\tHEAD\n'+sha+'\tHEAD\n'),
             Mock(returncode=0,stdout=sha+'\n'),
             Mock(returncode=0,stdout='private inventory'),
@@ -89,7 +90,7 @@ class DispatchAdapterTests(unittest.TestCase):
         self.assertTrue(r['runtime_executed'])
         self.assertNotIn('private inventory',json.dumps(r))
         self.assertEqual(run.call_args_list[-1].args[0][-1],'capabilities')
-        self.assertEqual(run.call_count,6)
+        self.assertEqual(run.call_count,7)
         self.assertTrue(all(not call.kwargs['shell'] for call in run.call_args_list))
 
 
@@ -100,6 +101,7 @@ class DispatchAdapterTests(unittest.TestCase):
              Mock(returncode=0,stdout=' M scripts/SasBluetooth.ps1')],
             [Mock(returncode=0,stdout=json.dumps({'candidate_classification':'CANONICAL_DEVELOPMENT'})),
              Mock(returncode=0,stdout=''),Mock(returncode=0,stdout='main\n'),
+             Mock(returncode=0,stdout='https://github.com/EndeavorEverlasting/SysAdminSuite.git\n'),
              Mock(returncode=0,stdout='ref: refs/heads/main\tHEAD\n'+sha+'\tHEAD\n'),
              Mock(returncode=0,stdout='a'*40+'\n')],
             [Mock(returncode=0,stdout=json.dumps({'candidate_classification':'NONCANONICAL'}))],
@@ -115,11 +117,31 @@ class DispatchAdapterTests(unittest.TestCase):
         replies=iter([
             Mock(returncode=0,stdout=json.dumps({'candidate_classification':'CANONICAL_DEVELOPMENT'})),
             Mock(returncode=0,stdout=''),Mock(returncode=0,stdout='main\n'),
+            Mock(returncode=0,stdout='https://github.com/EndeavorEverlasting/SysAdminSuite.git\n'),
             Mock(returncode=128,stdout=''),
         ])
         runner=Mock(side_effect=lambda *a,**kw:next(replies))
         self.assertEqual(mod.probe_capabilities(runner=runner,os_name='nt')['status'],
                          'CHECKOUT_FRESHNESS_NOT_VERIFIED')
+
+    def test_git_instead_of_local_mirror_rejected_before_remote_probe(self):
+        # Git may rewrite a raw approved origin using url.*.insteadOf.
+        for effective_url in ('file:///tmp/offline-bare.git',
+                              'C:/local/git-cache/SysAdminSuite.git',
+                              'https://evil.test/EndeavorEverlasting/SysAdminSuite.git'):
+            replies=iter([
+                Mock(returncode=0,stdout=json.dumps({'candidate_classification':'CANONICAL_DEVELOPMENT'})),
+                Mock(returncode=0,stdout=''),
+                Mock(returncode=0,stdout='main\n'),
+                Mock(returncode=0,stdout=effective_url+'\n'),
+            ])
+            runner=Mock(side_effect=lambda *a,**kw:next(replies))
+            with self.subTest(effective_url=effective_url):
+                result=mod.probe_capabilities(runner=runner,os_name='nt')
+            self.assertEqual(result['status'],'CHECKOUT_FRESHNESS_NOT_VERIFIED')
+            self.assertFalse(result['runtime_executed'])
+            self.assertEqual(runner.call_count,4)
+            self.assertFalse(any(c.args[0][-1]=='capabilities' for c in runner.call_args_list))
 
     def test_not_a_task_runner_or_pairing(self):
         plan=mod.consume(payload())
