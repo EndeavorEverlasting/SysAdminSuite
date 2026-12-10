@@ -7,6 +7,7 @@ Agent input and all event files stay local. CLI output contains only decision co
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import hashlib
 import json
 import os
@@ -15,6 +16,18 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _typed_measurement_validator():
+    source = ROOT / "harness/api/sas_attempt_types.py"
+    spec = importlib.util.spec_from_file_location("sas_attempt_types", source)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("TYPED_MEASUREMENT_VALIDATOR_UNAVAILABLE")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.validate_measurements
+
+
 REQUEST_SCHEMA = "sas-attempt-admission-request/v1"
 ATTEMPT_SCHEMA = "sas-attempt-evidence/v1"
 STATE_SCHEMA = "sas-precondition-evidence/v1"
@@ -101,6 +114,11 @@ def _events(root):
             raise EvidenceError("UNTRUSTED_EVENT_IDENTITY")
         if not isinstance(event["finding"].get("measurements", {}), dict):
             raise EvidenceError("UNTRUSTED_MEASUREMENTS")
+        try:
+            _typed_measurement_validator()(event["finding"].get("measurements", {}))
+        except (ValueError, OSError, RuntimeError) as exc:
+            # Historical invalid records remain preserved and fail closed.
+            raise EvidenceError("LEGACY_TYPED_EVENT_REQUIRES_REVIEW") from exc
         event["_time"] = _timestamp(event.get("occurred_at"))
         events.append(event)
     return events
