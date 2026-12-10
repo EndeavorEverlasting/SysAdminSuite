@@ -59,7 +59,7 @@ stages:
       - encode every canonical command with an outcome contract so a green validator or dry run cannot silently become completion
       - encode deployment-oriented field intent as desired states tied to current product truth and critical artifacts so live-cert or test cannot substitute for application
       - preserve already-proven workstation state rather than teaching agents to reinstall software without need
-      - reject previously exhausted, unavailable, rejected or successful actions unless proven changed preconditions justify a new read-only attempt; replay admission never grants host mutation
+      - reject rejected actions unconditionally; reject previously exhausted, unavailable or successful actions unless proven changed preconditions justify a new read-only attempt; replay admission never grants host mutation
 
   - id: validate
     order: 4
