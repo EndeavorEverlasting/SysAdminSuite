@@ -80,6 +80,14 @@ KNOWN_REASON_CODES = {
 
 
 class TrustBridgeContracts(unittest.TestCase):
+    def test_windows_reserved_zip_component_policy_on_old_and_new_python(self):
+        for name in ("CON", "NUL.txt", "AUX", "COM1", "LPT9"):
+            with self.subTest(name=name):
+                self.assertTrue(provider._reserved_windows_component(name))
+        for name in ("adb.exe", "source.properties", "platform-tools"):
+            with self.subTest(name=name):
+                self.assertFalse(provider._reserved_windows_component(name))
+
     def test_tracked_catalog_is_blocked_pending_independent_approval(self):
         catalog = json.loads(CATALOG.read_text(encoding="utf-8-sig"))
         self.assertEqual(catalog["schema_version"], pins.SCHEMA_VERSION)

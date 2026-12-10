@@ -4,6 +4,13 @@ on:
   pull_request:
     paths:
       - 'harness/api/sas_finding_ingest.py'
+      - 'AGENTS.md'
+      - 'CODEBASE_MAP.md'
+      - 'harness/api/sas_attempt_admission.py'
+      - 'harness/api/sas_attempt_types.py'
+      - 'Tests/survey/test_sas_attempt_admission.py'
+      - 'docs/plans/repository-wide-incident-continuity-20261209.plan.md'
+      - 'harness/workflows/fresh-agent-intake.yaml'
       - 'schemas/harness/sas-finding-event.schema.json'
       - 'Tests/survey/test_sas_finding_ingest.py'
       - 'docs/SAS_FINDING_CONTINUITY.md'
@@ -21,5 +28,6 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - run: python -m py_compile harness/api/sas_finding_ingest.py
+      - run: python -m py_compile harness/api/sas_finding_ingest.py harness/api/sas_attempt_types.py harness/api/sas_attempt_admission.py
       - run: python Tests/survey/test_sas_finding_ingest.py
+      - run: python Tests/survey/test_sas_attempt_admission.py

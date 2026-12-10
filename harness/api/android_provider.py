@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import io
 import ipaddress
+import ntpath
 import json
 import os
 import re
@@ -37,6 +38,22 @@ ALLOWED_SHELL = (
     "dumpsys connectivity", "dumpsys device_policy",
 )
 MANIFEST = "sas-platform-tools.json"
+
+
+def _reserved_windows_component(value: str) -> bool:
+    """Preserve Windows device-name rejection across Python 3.12–3.14+.
+
+    PureWindowsPath.is_reserved was removed in newer Python. ntpath.isreserved
+    now carries the platform-independent Windows lexical policy. Never
+    silently admit a ZIP component when neither check is available.
+    """
+    checker = getattr(ntpath, "isreserved", None)
+    if callable(checker):
+        return bool(checker(value))
+    legacy = getattr(PureWindowsPath(value), "is_reserved", None)
+    if callable(legacy):
+        return bool(legacy())
+    raise RuntimeError("WINDOWS_RESERVED_PATH_POLICY_UNAVAILABLE")
 
 
 def normalize_platform_tools_source(source: str | None) -> str:
@@ -147,7 +164,7 @@ def prepare_bundle(
                 name = entry.filename.replace("\\", "/")
                 pieces = name.split("/")
                 segments = pieces[:-1] if entry.is_dir() else pieces
-                if (not name.startswith("platform-tools/") or any(p in {"", ".", ".."} or p.endswith((".", " ")) or PureWindowsPath(p).is_reserved() for p in segments) or ":" in name
+                if (not name.startswith("platform-tools/") or any(p in {"", ".", ".."} or p.endswith((".", " ")) or _reserved_windows_component(p) for p in segments) or ":" in name
                         or (entry.external_attr >> 16) & 0o170000 == 0o120000):
                     raise RuntimeError("UNSAFE_ARCHIVE_ENTRY")
                 if entry.is_dir():

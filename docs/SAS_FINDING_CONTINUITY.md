@@ -107,6 +107,24 @@ private/public splitting, failure isolation, and safe CLI output only.
 It does **not** prove unattended ingestion of future conversations, Drive
 synced state, Windows field behavior, or hosted Git integration.
 
+## Invalid historical typed event recovery
+
+The current producer now rejects malformed `finding.measurements.attempt_v1` or `precondition_v1` **before** writing any private event or hash receipt. The admission reader calls the same shared `harness/api/sas_attempt_types.py` validator for previously recorded events, including unrelated incidents. If a preexisting invalid typed event exists, the reader fails closed with `EVIDENCE_INVALID`. It must **not silently skip that event** or interpret a corrected new event as permission to ignore the old corrupt record.
+
+An approved recovery must preserve the original event and receipt bytes and verified hashes in an operator-private recoverable archive, inspect the exact invalid typed field without publishing it, append a compliant corrected event with a distinct immutable event ID and explicit link to the archival receipt, and only then **with explicit operator authority** exclude the archived invalid event from the active reader's private event directory. Verify the archive and restored valid admission state before calling the recovery complete. Do not delete/overwrite the original, auto-quarantine on a parser failure, or claim that this repository branch performed any such local archival. Without the backup, approval, and current host evidence, status remains `LEGACY_TYPED_EVENT_REQUIRES_REVIEW`, not `PASS`.
+
+## Repository-wide attempt replay admission — read-only consumer
+
+The existing `sas_finding_ingest.py` producer also admits synthetic/private incident attempt facts as **normal** `sas-finding-event/v1` events. The `finding.measurements` object may include `attempt_v1` (typed action, incident, preconditions SHA-256, outcome) or a later `precondition_v1` (typed incident and changed preconditions hash). No duplicate ledger is created. Full shapes, boundaries, workflow inheritance and consumer-facing statuses are in [the canonical repository-wide plan](plans/repository-wide-incident-continuity-20261209.plan.md).
+
+To evaluate a *proposed* action, the agent constructs a private local `sas-attempt-admission-request/v1` JSON request after verifying the incident, action and material preconditions. From an admitted current source checkout it runs `python harness/api/sas_attempt_admission.py --request <private-request-file>`. The default event root is the exact same local `Findings` root as the producer; `--finding-root` supports an explicitly selected private test/evidence root. The consumer neither writes to the event store nor calls Git, Drive, a target or an OS repair command.
+
+Only `ADMIT_READ_ONLY` exits 0. `BLOCK_REPLAY`, `BLOCK_OPERATOR_REJECTION`, `AWAITING_APPROVAL`, `HISTORY_UNAVAILABLE`, `HISTORY_UNRESOLVED`, `CHANGED_PRECONDITION_UNPROVEN`, `REQUIRES_OPERATOR_APPROVAL` and `EVIDENCE_INVALID` exit 2. Neither result makes a host mutation permissible: the selected product skill and actual approved launcher still own target identity, state, privileges, effect boundaries and rollback.
+
+If a returning agent cannot find earlier attempts in `Findings/private`, it must recover the existing underlying private product receipt (e.g. Bluetooth, printer, Android or deployment evidence) and submit its already demonstrated outcome as one new event; it must not treat that absence as permission to repeat the action. `VERIFIED_NEW_INCIDENT` is reserved for a genuinely new incident proven outside the absence of events. A different fingerprint only reopens a failed action when a newer **recorded observed/validated** precondition event supplies evidence for that digest. The producer proof level is metadata, not independently authenticated hardware proof; verify provenance before allowing production changes.
+
+Tests: `python Tests/survey/test_sas_attempt_admission.py` plus existing finding-ingestion and harness intake validations. A static pass does not prove that any real Windows local agent has produced or consumed the event, nor that the original Bluetooth speaker functions.
+
 ## Next integration slice
 
 An event-producing adapter from a real source (assistant bridge, permitted

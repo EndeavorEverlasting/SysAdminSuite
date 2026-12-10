@@ -26,6 +26,13 @@ Use this map to load only the files needed for a task.
 - `Report-KronosClocks.cmd` → `GetInfo/Open-KronosClockBatch.ps1` (checkout and network admission) → `GetInfo/Start-KronosClockBatch.ps1` → `GetInfo/Get-KronosClockInfo.ps1` is the technician batch path. `GetInfo/KronosClockBatch.psm1` owns exact evidence reconciliation and bounded read-only network checks.
 - [Kronos clock batch field guide](docs/field/KRONOS-CLOCK-BATCH.md) defines inputs, report states and private output locations. The collector also supports the existing probe and saved-inventory modes.
 
+## Repository-wide incident continuity and non-repetition admission
+
+- `docs/plans/repository-wide-incident-continuity-20261209.plan.md` is the canonical **cross-domain** recovery lifecycle (not a Bluetooth-only handoff).
+- `harness/api/sas_finding_ingest.py` and `docs/SAS_FINDING_CONTINUITY.md` own the existing private, append-only event store. `harness/api/sas_attempt_types.py` supplies shared typed attempt/precondition validation **before** private event admission and during historical readback. `harness/api/sas_attempt_admission.py` is its offline read-only replay consumer; it never contacts targets, publishes evidence, or grants mutation authority.
+- `harness/workflows/fresh-agent-intake.yaml` routes recurrence candidates through private evidence recovery and attempted-action admission before old troubleshooting is reoffered. `Tests/survey/test_sas_attempt_admission.py` covers replay, changed-precondition proof, invalid evidence, privacy and cross-lane fixtures.
+- Bluetooth #580–#582, printers, docking stations, Android, CC readers, Cybernet and deployments inherit this global gate, while retaining their own product-specific skill, launcher and acceptance rules.
+
 ## Agent instruction architecture
 
 - `AGENTS.md` — compact universal invariants and task-to-skill router; keep detailed procedures out of this file.
