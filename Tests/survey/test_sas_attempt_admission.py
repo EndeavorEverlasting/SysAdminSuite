@@ -117,6 +117,26 @@ class AttemptAdmissionTests(unittest.TestCase):
             self.assertEqual(rerun.returncode, 2)
             self.assertEqual(json.loads(rerun.stdout)["decision"], "EVIDENCE_INVALID")
 
+    def test_real_findings_producer_to_replay_consumer_end_to_end(self):
+        producer_path = ROOT / "harness/api/sas_finding_ingest.py"
+        source_spec = importlib.util.spec_from_file_location("sas_finding_ingest", producer_path)
+        producer = importlib.util.module_from_spec(source_spec)
+        source_spec.loader.exec_module(producer)
+        with tempfile.TemporaryDirectory() as folder:
+            private_root = Path(folder) / "Findings"
+            for fixture in (self.past, self.current):
+                entry = {key: value for key, value in fixture.items() if key != "_time"}
+                entry.update({"logical_subject_key": "fictional-workstation-01",
+                              "evidence_ref": "private-evidence-reference",
+                              "category": "workflow", "privacy": "private_operational"})
+                receipt = producer.ingest(entry, private_root)
+                self.assertEqual(receipt["private_evidence_state"], "PERSISTED_LOCAL")
+                self.assertEqual(producer.ingest(entry, private_root)["admission_state"], "IDEMPOTENT_REPLAY")
+            found = engine._events(private_root)
+            self.assertEqual(len(found), 2)
+            self.assertEqual(engine.decide(request(), found), "BLOCK_REPLAY")
+            self.assertEqual(engine.decide(request(fingerprint=H2, changed="event.0002"), found), "ADMIT_READ_ONLY")
+
     def test_all_incident_lanes_share_guard_not_bluetooth_only(self):
         cases = (("reader.0001", "attempt.pin"), ("printer.0001", "remap.queue"),
                  ("android.0001", "retry.sdk"), ("deploy.0001", "rerun.install"))
