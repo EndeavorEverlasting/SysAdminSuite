@@ -88,9 +88,9 @@ def decide(snapshot: Mapping) -> dict:
         allowed = grant is None or grant in grants
         return {"schema": SCHEMA, "target_ref": s["target_ref"], "next_action": action if allowed else "HOLD_AUTHORIZATION",
                 "requested_action": action, "reason": reason if allowed else "EXPLICIT_EXACT_TARGET_APPROVAL_REQUIRED",
-                "grant_required": grant, "authorized": allowed,
+                "grant_required": grant, "declared_grant_matches": allowed, "host_grant_admission": "NOT_VERIFIED",
                 "terminal": terminal and allowed, "path": path,
-                "proof": "PHYSICAL_AUDIO_ACCEPTED" if terminal and allowed else "NEXT_GATE_ONLY",
+                "proof": "REPORTED_AUDIO_UNVERIFIED" if terminal and allowed else "NEXT_GATE_ONLY",
                 "effect_authority": "NONE", "strangler_step": action if allowed else "AUTHORIZATION_BOUNDARY"}
 
     if s["last_action"] and s["last_effect"] == "UNKNOWN":
@@ -105,7 +105,7 @@ def decide(snapshot: Mapping) -> dict:
         return result("HOLD_OTHER_INPUT", "WORKING_MOUSE_OR_INPUT_BASELINE_UNVERIFIED")
     if s["audible_playback"] == "YES":
         if all(s[k] == "YES" for k in ("pairing_saved", "transport_connected", "audio_endpoint", "audio_output_selected")):
-            return result("ACCEPT_AUDIO", "AUDIO_OUTCOME_OBSERVED", terminal=True, path="RECOVERED")
+            return result("REQUEST_INDEPENDENT_AUDIO_ACCEPTANCE", "REPORTED_AUDIO_NEEDS_TRUSTED_WITNESS", path="AUDIO_VERIFICATION")
         return result("RECONCILE_CONTRADICTION", "AUDIO_WITNESS_CONTRADICTS_TRANSPORT_STATE")
     if s["pairing_saved"] == "UNKNOWN":
         return result("INSPECT_ASSOCIATION", "PAIRED_STATE_UNOBSERVED")
