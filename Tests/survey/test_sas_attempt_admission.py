@@ -137,6 +137,50 @@ class AttemptAdmissionTests(unittest.TestCase):
             self.assertEqual(engine.decide(request(), found), "BLOCK_REPLAY")
             self.assertEqual(engine.decide(request(fingerprint=H2, changed="event.0002"), found), "ADMIT_READ_ONLY")
 
+    def test_corrupt_existing_typed_record_fails_closed_with_verified_hash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "Findings"
+            private = root / "private"
+            receipts = root / "receipts"
+            private.mkdir(parents=True)
+            receipts.mkdir()
+            bad = dict(self.past)
+            bad.pop("_time")
+            bad["finding"]["measurements"]["attempt_v1"] = {}
+            raw = (json.dumps(bad, sort_keys=True, separators=(",", ":")) + "\n").encode()
+            (private / "event.0001.json").write_bytes(raw)
+            (receipts / "event.0001.json").write_text(json.dumps({
+                "event_sha256": hashlib.sha256(raw).hexdigest(),
+                "private_evidence_state": "PERSISTED_LOCAL"
+            }))
+            request_file = Path(directory) / "request.json"
+            request_file.write_text(json.dumps(request()))
+            call = subprocess.run([sys.executable, str(SCRIPT), "--request",
+                                   str(request_file), "--finding-root", str(root)],
+                                  capture_output=True, text=True)
+            self.assertEqual(call.returncode, 2)
+            self.assertEqual(json.loads(call.stdout)["decision"], "EVIDENCE_INVALID")
+            self.assertNotIn("Traceback", call.stderr)
+            self.assertTrue((private / "event.0001.json").exists(),
+                            "historical invalid data must not be deleted silently")
+
+    def test_deeply_nested_request_returns_constant_error(self):
+        with tempfile.TemporaryDirectory() as directory:
+            request_file = Path(directory) / "deep.json"
+            request_file.write_text("[" * 1200 + "]" * 1200)
+            call = subprocess.run([sys.executable, str(SCRIPT), "--request",
+                                   str(request_file), "--finding-root", directory],
+                                  capture_output=True, text=True)
+            self.assertEqual(call.returncode, 2)
+            self.assertEqual(json.loads(call.stdout)["decision"], "EVIDENCE_INVALID")
+            self.assertNotIn("Traceback", call.stderr)
+
+    def test_canonical_ci_covers_root_governance_and_shared_typed_validator(self):
+        ci = (ROOT / ".github/workflows/sas-finding-continuity.yml").read_text()
+        for expected in ("'AGENTS.md'", "'CODEBASE_MAP.md'",
+                         "'harness/api/sas_attempt_types.py'"):
+            self.assertIn(expected, ci)
+
     def test_all_incident_lanes_share_guard_not_bluetooth_only(self):
         cases = (("reader.0001", "attempt.pin"), ("printer.0001", "remap.queue"),
                  ("android.0001", "retry.sdk"), ("deploy.0001", "rerun.install"))
