@@ -29,7 +29,7 @@ Use this map to load only the files needed for a task.
 ## Repository-wide incident continuity and non-repetition admission
 
 - `docs/plans/repository-wide-incident-continuity-20261209.plan.md` is the canonical **cross-domain** recovery lifecycle (not a Bluetooth-only handoff).
-- `harness/api/sas_finding_ingest.py` and `docs/SAS_FINDING_CONTINUITY.md` own the existing private, append-only event store. `harness/api/sas_attempt_admission.py` is its offline read-only replay consumer; it never contacts targets, publishes evidence, or grants mutation authority.
+- `harness/api/sas_finding_ingest.py` and `docs/SAS_FINDING_CONTINUITY.md` own the existing private, append-only event store. `harness/api/sas_attempt_types.py` supplies shared typed attempt/precondition validation **before** private event admission and during historical readback. `harness/api/sas_attempt_admission.py` is its offline read-only replay consumer; it never contacts targets, publishes evidence, or grants mutation authority.
 - `harness/workflows/fresh-agent-intake.yaml` routes recurrence candidates through private evidence recovery and attempted-action admission before old troubleshooting is reoffered. `Tests/survey/test_sas_attempt_admission.py` covers replay, changed-precondition proof, invalid evidence, privacy and cross-lane fixtures.
 - Bluetooth #580–#582, printers, docking stations, Android, CC readers, Cybernet and deployments inherit this global gate, while retaining their own product-specific skill, launcher and acceptance rules.
 
