@@ -73,6 +73,7 @@ stages:
     order: 3
     actions:
       - use harness/api/agent-routing-manifest.json for normal task-signal routing
+      - use python harness/api/sas_agent_tool_navigator.py discover --domain all for a JSON inventory of actual registered tools before suggesting ad-hoc commands; resolve the selected exact tool with describe and its effect/host/provenance fields
       - when the declared lane is harness infrastructure, load harness/skills/harness-maintenance/SKILL.md
       - when repository location, worktree placement, installed/runtime location, updater destination, or real operator entrypoint matters, load harness/skills/canonical-path-resolution/SKILL.md and route through harness/workflows/canonical-path-resolution.yaml
       - when the requested goal extends beyond validation or planning, load harness/skills/outcome-driven-execution/SKILL.md after normal task routing
