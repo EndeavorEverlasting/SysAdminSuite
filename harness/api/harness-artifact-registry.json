@@ -18,7 +18,7 @@
     },
     {
       "id": "printer-field-incident-receipt",
-      "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/Printer/<incident-id>",
+      "path": "%LOCALAPPDATA%/SysAdminSuite/Evidence/PrinterSupport/<incident-id>",
       "generator": "Report-NorthwellPrinter-Issue.cmd",
       "format": "private_receipt",
       "tracked": false,
