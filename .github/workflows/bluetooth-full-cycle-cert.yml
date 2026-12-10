@@ -8,6 +8,8 @@ on:
       - 'scripts/SasBluetoothRuntime.psm1'
       - 'harness/api/sas_bluetooth_full_cycle_cert.py'
       - 'Tests/survey/test_bluetooth_full_cycle_cert.py'
+      - 'harness/api/sas-bluetooth-full-cycle-cert.v1.json'
+      - 'docs/plans/bluetooth-complete-classic-recovery-live-cert-20261210.plan.md'
       - '.github/workflows/bluetooth-full-cycle-cert.yml'
   workflow_dispatch:
 jobs:
