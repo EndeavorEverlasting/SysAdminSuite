@@ -35,7 +35,7 @@ function New-SasBluetoothHelper([string]$Destination) {
     $gac=Join-Path $env:SystemRoot 'Microsoft.NET\assembly\GAC_MSIL'
     $refs=@($winmd[0].FullName,(Join-Path $framework 'System.Runtime.WindowsRuntime.dll'),(Join-Path $gac 'System.Runtime\v4.0_4.0.0.0__b03f5f7f11d50a3a\System.Runtime.dll'),(Join-Path $gac 'System.Runtime.InteropServices.WindowsRuntime\v4.0_4.0.0.0__b03f5f7f11d50a3a\System.Runtime.InteropServices.WindowsRuntime.dll'))
     foreach($ref in $refs){if(-not (Test-Path -LiteralPath $ref)){throw 'NATIVE_RUNTIME_PREREQUISITE_MISSING'}}
-    $args=@('/nologo','/target:library',('/out:'+$Destination))+@($refs|ForEach-Object {'/r:'+$_})+@(Join-Path $PSScriptRoot 'SasBluetoothPairing.cs')
+    $args=@('/nologo','/target:library',('/out:'+$Destination))+@($refs|ForEach-Object {'/r:'+$_})+@((Join-Path $PSScriptRoot 'SasBluetoothPairing.cs'),(Join-Path $PSScriptRoot 'SasBluetoothAudio.cs'))
     $output=& (Join-Path $framework 'csc.exe') @args 2>&1
     if($LASTEXITCODE -ne 0){throw ('NATIVE_HELPER_BUILD_FAILED: '+($output -join [Environment]::NewLine))}
     Get-SasBluetoothHash $Destination

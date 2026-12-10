@@ -76,7 +76,13 @@ The user has now reported both the ProtoArc and the pink M343 successfully conne
 
 ## Classic audio reconnect
 
-Add -RequireAudioRender to the saved-device restore or watch command to verify the Windows playback endpoint inside the exact Bluetooth device container. A one-shot restore exits 2 if Windows reports a link without a healthy matching playback endpoint. A watch reuses the retained-pairing reconnect path. Audible playback requires a listening check.
+Add -RequireAudioRender to the saved-device restore or watch command to request a native Classic Bluetooth audio reconnect. The command matches the saved Classic address to its Windows device container and sends the one-shot Bluetooth audio property to the render endpoint's kernel-streaming filter. It polls Core Audio for the endpoint transition. The watch uses the render endpoint's unplugged state, including when the generic Bluetooth presence flag is unavailable. Audible playback requires a listening check.
+
+    SasBluetooth.cmd audio-status -ExactName "SineAudio DS6345"
+    SasBluetooth.cmd audio-disconnect -ExactName "SineAudio DS6345"
+    SasBluetooth.cmd restore -ExactName "SineAudio DS6345" -RequireAudioRender
+
+Stop the watch before intentionally disconnecting a speaker. Start it again to test unattended recovery. The audio commands preserve the saved pairing. The kernel-streaming approach is documented by [Bluetooth Audio Switch](https://github.com/chrispoulter/bluetooth-audio-switch) and [ToothTray](https://github.com/m2jean/ToothTray).
 
 ## Bluetooth process ownership
 
