@@ -107,6 +107,14 @@ private/public splitting, failure isolation, and safe CLI output only.
 It does **not** prove unattended ingestion of future conversations, Drive
 synced state, Windows field behavior, or hosted Git integration.
 
+## Provenance for actual agent tool invocations
+
+The existing private finding event producer is also the sole local source for `sas_agent_tool_navigator.py run` receipts. `discover` and `describe` return machine-readable capability metadata but never execute or claim a host effect. The reviewed offline `run` adapter invokes exactly one allowlisted registered Python validator through `subprocess.run`, with no shell expansion or network. It captures the actual child exit status and SHA-256 hashes of the observed output, stores private output in `Findings/tool-output`, and ingests a `tool_invocation_v1` measurement in the original `sas-finding-event/v1` store.
+
+The receipt distinguishes `LOCAL_CLI_PROCESS` (observed invocation origin) from `UNVERIFIED_LOCAL_PROCESS_CALLER` (identity not cryptographically authenticated); the current local Git HEAD is marked `LOCAL_GIT_HEAD_NOT_REMOTE_VERIFIED` until independent provider readback. The tool adapter never claims a physical Bluetooth endpoint, actual speaker playback, deployed status or authorization to change live device state. Failed commands must also produce receipts; a missing or failed event write leaves the result unproven, rather than claiming success.
+
+Local agents can discover the native Windows command names without running them through this offline adapter. Field execution remains with the repository's verified CMD front door, checkout-freshness and profile/session authority, as well as the universal replay gate. Never treat the tool catalog as a replacement for actual capability/identity/authorization evidence. Tests: `python Tests/survey/test_sas_agent_tool_navigator.py`.
+
 ## Repository-wide attempt replay admission — read-only consumer
 
 The existing `sas_finding_ingest.py` producer also admits synthetic/private incident attempt facts as **normal** `sas-finding-event/v1` events. The `finding.measurements` object may include `attempt_v1` (typed action, incident, preconditions SHA-256, outcome) or a later `precondition_v1` (typed incident and changed preconditions hash). No duplicate ledger is created. Full shapes, boundaries, workflow inheritance and consumer-facing statuses are in [the canonical repository-wide plan](plans/repository-wide-incident-continuity-20261209.plan.md).
