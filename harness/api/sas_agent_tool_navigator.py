@@ -233,12 +233,17 @@ def _ingest_private(tool_id: str, result: dict, output_bytes: bytes, finding_roo
     return event_id, receipt["admission_state"]
 
 
-def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None) -> dict:
+def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None, admission_request: str | None = None) -> dict:
     registry, _ = _index()
     if tool_id not in SAFE_EXECUTORS:
         raise NavigatorError("NO_EXECUTOR_FOR_TOOL")
     if not 1 <= timeout_seconds <= 180:
         raise NavigatorError("TIMEOUT_OUT_OF_BOUNDS")
+    admission_state = "NOT_REQUESTED_NO_INCIDENT_CONTEXT"
+    if admission_request is not None:
+        admission_state = admit(admission_request, finding_root)["decision"]
+        if admission_state != "ADMIT_READ_ONLY":
+            raise NavigatorError("REPLAY_ADMISSION_" + admission_state)
     command = registry[tool_id]
     script = ROOT / SAFE_EXECUTORS[tool_id]
     revision = _git_head()
@@ -271,6 +276,7 @@ def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None
         "source_revision_proof": revision["source_revision_proof"],
         "command_registry_sha256": registry_hash, "script_sha256": script_hash,
         "execution_result": result, "exit_code": return_code,
+        "replay_admission_state": admission_state,
         "stdout_sha256": _sha(stdout), "stderr_sha256": _sha(stderr),
         "output_truncated": len(stdout) == MAX_TOOL_OUTPUT or len(stderr) == MAX_TOOL_OUTPUT,
         "physical_target_observed": False, "live_device_proof": False,
@@ -313,6 +319,7 @@ def main(argv=None) -> int:
     run_p.add_argument("tool_id")
     run_p.add_argument("--timeout", type=int, default=90)
     run_p.add_argument("--finding-root", help="Approved private local Findings root (offline fixtures)")
+    run_p.add_argument("--request", help="Private replay-admission request for a recurring incident")
     admit_p = sub.add_parser("admit")
     admit_p.add_argument("--request", required=True)
     admit_p.add_argument("--finding-root", help="Existing private SAS Findings root")
@@ -323,7 +330,7 @@ def main(argv=None) -> int:
         elif args.action == "describe":
             payload = describe(args.tool_id)
         elif args.action == "run":
-            payload = run(args.tool_id, args.timeout, args.finding_root)
+            payload = run(args.tool_id, args.timeout, args.finding_root, args.request)
         else:
             payload = admit(args.request, args.finding_root)
         print(json.dumps(payload, sort_keys=True))
