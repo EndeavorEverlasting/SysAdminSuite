@@ -154,6 +154,11 @@ def _private_publish(summary: dict, events: list[dict], observations: list[dict]
                 os.fsync(out.fileno())
         except OSError as exc:
             raise CertificationHold("PRIVATE_CANDIDATE_WRITE_BLOCKED") from exc
+    try:
+        if original.read_bytes() != private_payload or candidate.read_bytes() != public_payload:
+            raise CertificationHold("PRIVATE_CANDIDATE_READBACK_FAILED")
+    except OSError as exc:
+        raise CertificationHold("PRIVATE_CANDIDATE_READBACK_FAILED") from exc
     return opaque
 
 
@@ -170,6 +175,7 @@ def certify(expected_head: str, domains: tuple[str, ...],
                 else "local-windows-host")
     results: list[dict] = []
     attempts_started = 0
+    seen_event_ids: set[str] = set()
     events: list[dict] = []
     candidates: list[dict] = []
     for domain in domains:
@@ -193,6 +199,8 @@ def certify(expected_head: str, domains: tuple[str, ...],
                         or type(observed.get("record_count")) is not int
                         or observed["record_count"] < 0):
                     raise CertificationHold("HOST_INSPECTION_CONTRACT_INVALID")
+                if event in seen_event_ids:
+                    raise CertificationHold("REPLAYED_INVOCATION_EVENT")
                 verified = _rpc("sas_invocation_verify", {"event_id": event})
                 if (verified.get("event_integrity") != "VERIFIED_LOCAL_HASH_RECEIPT"
                         or verified.get("output_integrity") != "VERIFIED_LOCAL_SHA256"
@@ -202,6 +210,7 @@ def certify(expected_head: str, domains: tuple[str, ...],
                         or verified.get("identity_attribution") != "UNVERIFIED_LOCAL_PROCESS_CALLER"
                         or verified.get("remote_source_attestation") is not False):
                     raise CertificationHold("PRIVATE_RECEIPT_READBACK_FAILED")
+                seen_event_ids.add(event)
                 durations.append(float(observed["duration_ms"]))
                 count = observed["record_count"]
                 events.append({"domain": domain, "private_event_id": event})

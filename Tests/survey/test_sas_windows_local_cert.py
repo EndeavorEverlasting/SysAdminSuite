@@ -73,9 +73,16 @@ class CertTests(unittest.TestCase):
                     cert._preflight(SHA)
 
     def test_positive_proof_private_events_never_returned_in_summary(self):
+        counter = [0]
+        def unique_rpc(name, args):
+            value = fake_rpc(name, args)
+            if name == "sas_host_inspect":
+                counter[0] += 1
+                value["private_event_id"] = "tool-invoke-" + format(counter[0], "032x")
+            return value
         with mock.patch.object(cert, "_preflight", return_value=SHA), \
              mock.patch.object(cert, "_handshake"), \
-             mock.patch.object(cert, "_rpc", side_effect=fake_rpc), \
+             mock.patch.object(cert, "_rpc", side_effect=unique_rpc), \
              mock.patch.object(cert, "_private_publish", return_value="private-receipt"):
             result = cert.certify(SHA, ("windows-services", "intel-drivers"), samples=2)
         self.assertEqual(result["status"], "PASSED")
@@ -88,6 +95,19 @@ class CertTests(unittest.TestCase):
         self.assertFalse(result["physical_bluetooth_audio_proven"])
         self.assertNotIn("private_event_id", json.dumps(result))
         self.assertNotIn("c" * 32, json.dumps(result))
+
+    def test_replayed_event_id_cannot_pad_benchmark_denominator(self):
+        with mock.patch.object(cert, "_preflight", return_value=SHA), \
+             mock.patch.object(cert, "_handshake"), \
+             mock.patch.object(cert, "_rpc", side_effect=fake_rpc), \
+             mock.patch.object(cert, "_private_publish", return_value="private-receipt"):
+            result = cert.certify(SHA, ("intel-drivers",), samples=2)
+        self.assertEqual(result["status"], "PARTIAL_OR_BLOCKED")
+        self.assertEqual(result["sample_attempts"], 2)
+        self.assertEqual(result["sample_successes"], 1)
+        self.assertEqual(result["samples_failed_or_blocked"], 1)
+        self.assertEqual(result["samples_not_executed"], 0)
+        self.assertEqual(result["domains"][0]["hold_reason"], "REPLAYED_INVOCATION_EVENT")
 
     def test_failed_domain_is_accounted_without_erasing_other_pass(self):
         def rpc(name, args):
