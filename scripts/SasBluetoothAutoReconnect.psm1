@@ -129,6 +129,11 @@ function Get-SasBluetoothAutoRecentAttempts([string]$EvidenceRoot, [string]$Devi
             if ([string]::IsNullOrWhiteSpace($line)) { continue }
             $record = $line | ConvertFrom-Json -ErrorAction Stop
             if ($record.Schema -cne 'sas-bluetooth-auto-attempt/v1') { throw 'AUTO_ATTEMPT_JOURNAL_UNRECOGNIZED' }
+            # Every native attempt has one pre-attempt reservation; never double
+            # count the later completion line. Prior v3 attempt-only receipts
+            # lacking RecordType still count conservatively.
+            $kind = $record.PSObject.Properties['RecordType']
+            if ($null -ne $kind -and $kind.Value -cne 'ATTEMPT_RESERVED') { continue }
             $when = [datetime]::Parse($record.TimestampUtc).ToUniversalTime()
             if ($record.DeviceId -ceq $DeviceId -and $when -ge $Now.AddHours(-1) -and $when -le $Now) {
                 $items += $when
@@ -140,7 +145,12 @@ function Get-SasBluetoothAutoRecentAttempts([string]$EvidenceRoot, [string]$Devi
 
 function Write-SasBluetoothAutoRecord([string]$EvidenceRoot, $Record) {
     $path = Join-Path $EvidenceRoot ('attempts-' + [datetime]::UtcNow.ToString('yyyyMMdd') + '.jsonl')
-    $Record | ConvertTo-Json -Depth 7 -Compress | Add-Content -LiteralPath $path -Encoding UTF8
+    $encoded = ConvertTo-Json -InputObject $Record -Depth 7 -Compress
+    # Fail CLOSED before native action if an append, flush, or exact
+    # readback fails. A reservation remains even if outcome recording fails.
+    Add-Content -LiteralPath $path -Value $encoded -Encoding UTF8 -ErrorAction Stop
+    $tail = @(Get-Content -LiteralPath $path -Tail 1 -ErrorAction Stop)[0]
+    if ($tail -cne $encoded) { throw 'AUTO_ATTEMPT_JOURNAL_READBACK_FAILED' }
 }
 
 function Write-SasBluetoothAutoHealth([string]$EvidenceRoot, [string]$Status, [string]$Reason) {
@@ -184,15 +194,35 @@ function Invoke-SasBluetoothAutoScan([string]$ProfilePath, [string]$EvidenceRoot
             $results += [pscustomobject]@{Status=$disposition;Mutated=$false}
             continue
         }
-        # The existing exact-ID recovery path owns the native attempt and
-        # post-attempt connection check. Never pair, reset or reinstall here.
+        # Reserve the retry allowance in the private durable journal BEFORE
+        # Windows is touched, even if the eventual reconnect call fails.
+        $reservationId = [guid]::NewGuid().ToString('N')
+        $reservation = [pscustomobject]@{
+            Schema='sas-bluetooth-auto-attempt/v1';RecordType='ATTEMPT_RESERVED';
+            ReservationId=$reservationId;TimestampUtc=$now.ToString('o');
+            DeviceId=$id;Action='RECONNECT';Status='RESERVED';
+            PhysicalAcceptance='UNKNOWN';DriverReset=$false;ServicePolicyChanged=$false
+        }
+        Write-SasBluetoothAutoRecord $EvidenceRoot $reservation
+        # The reusable manual path reobserves state, but allows UNKNOWN when
+        # paired/present. Our automatic callback must re-check eligibility at
+        # the FINAL native execution boundary and refuse UNKNOWN.
         $observe = { param($target) [SasBluetoothPairing]::Observe($target).GetAwaiter().GetResult() }
-        $reconnect = { param($target) [SasBluetoothPairing]::Reconnect($target).GetAwaiter().GetResult() }
+        $reconnect = {
+            param($target)
+            $final = [SasBluetoothPairing]::Observe($target).GetAwaiter().GetResult()
+            if (-not (Test-SasBluetoothAutoCandidate $final $target)) { return 'RECHECK_NOT_ELIGIBLE' }
+            [SasBluetoothPairing]::Reconnect($target).GetAwaiter().GetResult()
+        }
         $denyPair = { throw 'AUTOMATIC_PAIRING_FORBIDDEN' }
         $attempt = Invoke-SasBluetoothSavedDevice $device $false $observe $reconnect $denyPair
+        $resultStatus = if ($attempt.NativeResult -ceq 'RECHECK_NOT_ELIGIBLE') {
+            'RECHECK_NOT_ELIGIBLE'
+        } else { $attempt.Status }
         $receipt = [pscustomobject]@{
-            Schema='sas-bluetooth-auto-attempt/v1';TimestampUtc=$now.ToString('o');
-            DeviceId=$id;Action=$attempt.Action;Status=$attempt.Status;NativeResult=$attempt.NativeResult;
+            Schema='sas-bluetooth-auto-attempt/v1';RecordType='ATTEMPT_RESULT';
+            ReservationId=$reservationId;TimestampUtc=[datetime]::UtcNow.ToString('o');
+            DeviceId=$id;Action=$attempt.Action;Status=$resultStatus;NativeResult=$attempt.NativeResult;
             Error=$attempt.Error;PhysicalAcceptance='UNKNOWN';DriverReset=$false;ServicePolicyChanged=$false
         }
         Write-SasBluetoothAutoRecord $EvidenceRoot $receipt
@@ -268,4 +298,4 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
         Start-Sleep -Seconds $IntervalSeconds
     } while ($true)
 }
-Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition,Test-SasBluetoothAutoTaskOwnership
+Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition,Test-SasBluetoothAutoTaskOwnership,Write-SasBluetoothAutoRecord
