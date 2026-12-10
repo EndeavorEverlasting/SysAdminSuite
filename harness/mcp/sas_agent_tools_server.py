@@ -12,6 +12,7 @@ import sys
 from typing import Any
 
 from harness.api import sas_agent_tool_navigator as navigator
+from harness.api import sas_agent_tool_eval as tool_eval
 
 PROTOCOL_VERSION = "2025-11-25"
 MAX_MESSAGE_BYTES = 65_536
@@ -67,6 +68,23 @@ TOOLS = (
         },
     },
     {
+        "name": "sas_tools_evaluate",
+        "description": "Evaluate exact registry coverage, existing Windows tool admission, unknown command and unsafe-execution refusals; no host actions.",
+        "inputSchema": {"type": "object", "additionalProperties": False, "properties": {}},
+    },
+    {
+        "name": "sas_tools_benchmark",
+        "description": "Measure read-only native discovery/describe p50 p95 p99 latency with explicit denominators, no invented SLA.",
+        "inputSchema": {"type": "object", "additionalProperties": False,
+                        "properties": {"iterations": {"type": "integer", "minimum": 1,
+                                                       "maximum": 50}}},
+    },
+    {
+        "name": "sas_local_readiness",
+        "description": "Inspect local source/client/PowerShell availability without scanning hardware or starting host field operations.",
+        "inputSchema": {"type": "object", "additionalProperties": False, "properties": {}},
+    },
+    {
         "name": "sas_tool_run_offline",
         "description": "Run an exact reviewed registry-backed offline validator with private invocation provenance. Windows field tools are never executable here.",
         "inputSchema": {
@@ -87,6 +105,9 @@ PERMITTED_ARGS = {
     "sas_tool_describe": {"tool_id"},
     "sas_attempt_admit": {"request", "finding_root"},
     "sas_invocation_verify": {"event_id", "finding_root"},
+    "sas_tools_evaluate": set(),
+    "sas_tools_benchmark": {"iterations"},
+    "sas_local_readiness": set(),
     "sas_tool_run_offline": {"tool_id", "timeout_seconds", "finding_root", "request"},
 }
 REQUIRED_ARGS = {
@@ -94,6 +115,9 @@ REQUIRED_ARGS = {
     "sas_tool_describe": {"tool_id"},
     "sas_attempt_admit": {"request"},
     "sas_invocation_verify": {"event_id"},
+    "sas_tools_evaluate": set(),
+    "sas_tools_benchmark": set(),
+    "sas_local_readiness": set(),
     "sas_tool_run_offline": {"tool_id"},
 }
 
@@ -128,6 +152,15 @@ def _call(name: str, args: dict) -> dict:
         return navigator.admit(_string(args.get("request"), "request", required=True), root)
     if name == "sas_invocation_verify":
         return navigator.verify_invocation(_string(args.get("event_id"), "event_id", required=True, max_length=44), root)
+    if name == "sas_tools_evaluate":
+        return tool_eval.evaluate()
+    if name == "sas_tools_benchmark":
+        iterations = args.get("iterations", 10)
+        if type(iterations) is not int or not 1 <= iterations <= 50:
+            raise ValueError("INVALID_ITERATIONS")
+        return tool_eval.benchmark(iterations)
+    if name == "sas_local_readiness":
+        return tool_eval.readiness()
     timeout = args.get("timeout_seconds", 90)
     if type(timeout) is not int or not 1 <= timeout <= 180:
         raise ValueError("INVALID_TIMEOUT")
@@ -174,7 +207,9 @@ def dispatch(raw: Any) -> dict | None:
         value = _call(name, params.get("arguments", {}))
         result = {"content": [{"type": "text", "text": json.dumps(value, sort_keys=True)}],
                   "isError": value.get("execution_result") not in (None, "EXIT_ZERO") or
-                             value.get("decision") not in (None, "ADMIT_READ_ONLY")}
+                             value.get("decision") not in (None, "ADMIT_READ_ONLY") or
+                             value.get("tests", {}).get("failed", 0) != 0 or
+                             any(x.get("failed", 0) for x in value.get("measurements", {}).values())}
         return {"jsonrpc": "2.0", "id": mid, "result": result}
     except (ValueError, navigator.NavigatorError, OSError, UnicodeError) as exc:
         reason = str(exc) if isinstance(exc, (ValueError, navigator.NavigatorError)) else "TOOL_UNAVAILABLE"
