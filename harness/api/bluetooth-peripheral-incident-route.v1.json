@@ -13,7 +13,9 @@
     "Bluetooth pairing PIN",
     "Bluetooth peripheral recovery",
     "wireless mouse driver broke",
-    "BluetoothUserService"
+    "BluetoothUserService",
+    "Bluetooth disconnects all peripherals again",
+    "Autonomous Bluetooth reconnection"
   ],
   "evidence_policy": {
     "private_root": "%LOCALAPPDATA%\\SysAdminSuite\\Evidence\\Bluetooth",
@@ -89,5 +91,41 @@
     "INSTALL_UNVERIFIED_DRIVER",
     "EXPOSE_RAW_DEVICE_IDS",
     "CLAIM_FUNCTIONAL_PROOF_WITHOUT_MOVEMENT_AND_CLICKS"
-  ]
+  ],
+  "autonomous_reconnect": {
+    "owner": "SasBluetooth.cmd / scripts/SasBluetoothAutoReconnect.psm1",
+    "commands": [
+      "auto-once",
+      "auto-watch",
+      "auto-install",
+      "auto-status",
+      "auto-remove"
+    ],
+    "activation": "EXPLICIT_INTERACTIVE_USER_OPT_IN_SEALED_BUNDLE_ONLY",
+    "eligibility": [
+      "EXACT_SAVED_ASSOCIATION_ID",
+      "PAIRED",
+      "PRESENT",
+      "EXPLICITLY_DISCONNECTED",
+      "TWO_CONSECUTIVE_OBSERVATIONS"
+    ],
+    "per_device_attempts_per_rolling_hour": 2,
+    "minimum_retry_interval_seconds": 300,
+    "accepted_effect": "TARGETED_RETAINED_PAIRING_CONNECTION_REQUEST",
+    "blocked_effects": [
+      "PAIRING_WITHOUT_CONSENT",
+      "AUTOMATIC_SERVICE_RESET",
+      "AUTOMATIC_ADAPTER_RESTART",
+      "DRIVER_REINSTALL",
+      "PREFERENCE_CHANGES"
+    ],
+    "journal": "%LOCALAPPDATA%\\SysAdminSuite\\Evidence\\Bluetooth\\AutoReconnect\\attempts-YYYYMMDD.jsonl",
+    "independent_acceptance": [
+      "WINDOWS_TRANSPORT_CONNECTED",
+      "HID_MOVEMENT_CLICKS_OR_AUDIBLE_AUDIO",
+      "NATURAL_RECURRENCE_PERSISTENCE"
+    ],
+    "guard_precedence": "RECONCILE_EXISTING_LOCAL_GUARD_BEFORE_TASK_INSTALL",
+    "host_status": "UNTESTED_UNTIL_WINDOWS_AGENT_CERTIFIES"
+  }
 }
