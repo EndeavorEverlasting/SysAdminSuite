@@ -16,6 +16,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -255,6 +256,8 @@ def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None
     revision = _git_head()
     registry_hash = _sha((ROOT / REGISTRIES["commands"]).read_bytes())
     script_hash = _sha(script.read_bytes())
+    started_at = datetime.now(timezone.utc).isoformat()
+    started_ns = time.monotonic_ns()
     result = "PROCESS_UNAVAILABLE"
     return_code = None
     stdout = b""
@@ -273,8 +276,13 @@ def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None
         result = "TIMED_OUT"
     except OSError:
         result = "PROCESS_UNAVAILABLE"
+    finished_at = datetime.now(timezone.utc).isoformat()
     provenance = {
         "schema_version": RUN_SCHEMA, "registered_tool_id": tool_id,
+        "selection_authority": REGISTRIES["commands"],
+        "execution_adapter": "EXACT_REGISTERED_OFFLINE",
+        "started_at": started_at, "finished_at": finished_at,
+        "duration_ms": max(0, (time.monotonic_ns() - started_ns) // 1_000_000),
         "canonical_command": command["command"], "declared_effect": "repository_read_only",
         "actor_identity": "UNVERIFIED_LOCAL_PROCESS_CALLER",
         "invocation_origin": "LOCAL_CLI_PROCESS", "approval_granted_by_tool": False,
