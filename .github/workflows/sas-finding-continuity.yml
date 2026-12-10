@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'harness/api/sas_finding_ingest.py'
+      - 'AGENTS.md'
+      - 'CODEBASE_MAP.md'
       - 'harness/api/sas_attempt_admission.py'
       - 'Tests/survey/test_sas_attempt_admission.py'
       - 'docs/plans/repository-wide-incident-continuity-20261209.plan.md'
