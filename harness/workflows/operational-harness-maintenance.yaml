@@ -43,6 +43,7 @@ stages:
     actions:
       - choose the smallest existing skill and workflow that match the task
       - prefer the registered on-demand MCP adapter in mcp/local/servers.json when the native local harness supports tools/call; keep offline-only effect policy and existing private provenance
+      - evaluate local tool coverage and instrument bounded discovery/describe p50/p95/p99 using the existing registered evaluator before inventing new agent commands; read the Eighth Gear #587 owner plan and preserve original private findings
       - query harness/api/sas_agent_tool_navigator.py discover/describe for existing registered executable tools before drafting greenfield shell commands, and use run only for explicitly allowlisted offline validators
       - use docs/plans/repository-wide-incident-continuity-20261209.plan.md and harness/api/sas_attempt_admission.py for cross-domain replay admission before recommending a repeated operational action
       - use harness/skills/harness-maintenance/SKILL.md for harness-infrastructure-owned work
