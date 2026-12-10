@@ -17,6 +17,7 @@
         "agent_tools.discover",
         "agent_tools.describe",
         "agent_tools.admit",
+        "agent_tools.verify",
         "agent_tools.run_offline"
       ],
       "network_activity": false,
