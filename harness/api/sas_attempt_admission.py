@@ -7,6 +7,7 @@ Agent input and all event files stay local. CLI output contains only decision co
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -84,7 +85,14 @@ def _events(root):
         if path.is_symlink() or path.stat().st_size > 48000:
             raise EvidenceError("UNTRUSTED_EVENT_FILE")
         try:
-            event = json.loads(path.read_text(encoding="utf-8"))
+            raw_bytes = path.read_bytes()
+            event = json.loads(raw_bytes)
+            receipt_path = root / "receipts" / path.name
+            if receipt_path.is_symlink():
+                raise EvidenceError("UNTRUSTED_EVENT_RECEIPT")
+            receipt = json.loads(receipt_path.read_bytes())
+            if not isinstance(receipt, dict) or receipt.get("event_sha256") != hashlib.sha256(raw_bytes).hexdigest() or receipt.get("private_evidence_state") != "PERSISTED_LOCAL":
+                raise EvidenceError("UNTRUSTED_EVENT_RECEIPT")
         except (ValueError, UnicodeError, OSError) as exc:
             raise EvidenceError("UNREADABLE_EVENT_FILE") from exc
         if not isinstance(event, dict) or event.get("schema_version") != "sas-finding-event/v1" or event.get("event_type") != "FINDING_RECORDED":
@@ -143,7 +151,7 @@ def decide(request, events):
         event_time, state_hash = changes[ref]
         if state_hash != q["preconditions_sha256"] or event_time <= attempts[-1][0]:
             return "CHANGED_PRECONDITION_UNPROVEN"
-    elif not incident_seen and q["history_policy"] == "REQUIRE_PRIOR_EVIDENCE":
+    elif not incident_seen:
         return "HISTORY_UNAVAILABLE"
     if q["effect"] == "MUTATION":
         return "REQUIRES_OPERATOR_APPROVAL"
