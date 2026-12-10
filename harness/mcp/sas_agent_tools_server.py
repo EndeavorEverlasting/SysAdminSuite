@@ -55,6 +55,18 @@ TOOLS = (
         },
     },
     {
+        "name": "sas_invocation_verify",
+        "description": "Verify private local invocation event, producer receipt, output digest and current source binding; no raw logs returned.",
+        "inputSchema": {
+            "type": "object", "additionalProperties": False,
+            "properties": {
+                "event_id": {"type": "string", "minLength": 44, "maxLength": 44},
+                "finding_root": {"type": "string", "maxLength": 4096},
+            },
+            "required": ["event_id"],
+        },
+    },
+    {
         "name": "sas_tool_run_offline",
         "description": "Run an exact reviewed registry-backed offline validator with private invocation provenance. Windows field tools are never executable here.",
         "inputSchema": {
@@ -74,12 +86,14 @@ PERMITTED_ARGS = {
     "sas_tools_discover": {"domain", "intent"},
     "sas_tool_describe": {"tool_id"},
     "sas_attempt_admit": {"request", "finding_root"},
+    "sas_invocation_verify": {"event_id", "finding_root"},
     "sas_tool_run_offline": {"tool_id", "timeout_seconds", "finding_root", "request"},
 }
 REQUIRED_ARGS = {
     "sas_tools_discover": set(),
     "sas_tool_describe": {"tool_id"},
     "sas_attempt_admit": {"request"},
+    "sas_invocation_verify": {"event_id"},
     "sas_tool_run_offline": {"tool_id"},
 }
 
@@ -112,6 +126,8 @@ def _call(name: str, args: dict) -> dict:
         return navigator.describe(_string(args.get("tool_id"), "tool_id", required=True, max_length=120))
     if name == "sas_attempt_admit":
         return navigator.admit(_string(args.get("request"), "request", required=True), root)
+    if name == "sas_invocation_verify":
+        return navigator.verify_invocation(_string(args.get("event_id"), "event_id", required=True, max_length=44), root)
     timeout = args.get("timeout_seconds", 90)
     if type(timeout) is not int or not 1 <= timeout <= 180:
         raise ValueError("INVALID_TIMEOUT")
@@ -166,7 +182,7 @@ def dispatch(raw: Any) -> dict | None:
         allowed_prefixes = ("INVALID_", "UNKNOWN_", "MISSING_", "NO_EXECUTOR_",
                             "SAFE_EXECUTOR_", "REPLAY_ADMISSION_", "CANONICAL_",
                             "COMMAND_", "OUTCOME_", "ROUTING_", "DUPLICATE_", "TIMEOUT_",
-                            "FINDING_", "UNRECOGNIZED_", "AMBIGUOUS_", "REPLAY_", "TRACKED_")
+                            "FINDING_", "UNRECOGNIZED_", "AMBIGUOUS_", "REPLAY_", "TRACKED_", "PROVENANCE_")
         if not reason.startswith(allowed_prefixes):
             reason = "TOOL_BLOCKED"
         return {"jsonrpc": "2.0", "id": mid,
