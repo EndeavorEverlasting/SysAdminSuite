@@ -48,7 +48,8 @@ class SasMcpTests(unittest.TestCase):
         tools = data[1]["result"]["tools"]
         self.assertEqual({item["name"] for item in tools},
                          {"sas_tools_discover", "sas_tool_describe", "sas_attempt_admit",
-                          "sas_invocation_verify", "sas_tool_run_offline"})
+                          "sas_invocation_verify", "sas_tool_run_offline",
+                          "sas_tools_evaluate", "sas_tools_benchmark", "sas_local_readiness"})
         self.assertTrue(all(item["inputSchema"]["additionalProperties"] is False for item in tools))
         speaker = json.loads(data[2]["result"]["content"][0]["text"])
         self.assertEqual(speaker["route"], "field-workflow")
