@@ -292,6 +292,7 @@ def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None
         "execution_result": result, "exit_code": return_code,
         "replay_admission_state": admission_state,
         "stdout_sha256": _sha(stdout), "stderr_sha256": _sha(stderr),
+        "combined_output_sha256": _sha(stdout + b"\\n--- stderr ---\\n" + stderr),
         "output_truncated": len(stdout) == MAX_TOOL_OUTPUT or len(stderr) == MAX_TOOL_OUTPUT,
         "physical_target_observed": False, "live_device_proof": False,
     }
@@ -301,6 +302,70 @@ def run(tool_id: str, timeout_seconds: int = 90, finding_root: str | None = None
             "private_event_id": event_id, "private_evidence_state": state,
             "output_sha256": _sha(stdout + b"\n--- stderr ---\n" + stderr),
             "host_effect_claimed": False}
+
+
+def verify_invocation(event_id: str, finding_root: str | None = None) -> dict:
+    """Verify the local private producer receipt and output against a registered tool.
+
+    Local hash agreement does not authenticate the human/agent caller, prove
+    current remote HEAD, or assert that a physical target changed.
+    """
+    if not isinstance(event_id, str) or not re.fullmatch(r"tool-invoke-[0-9a-f]{32}", event_id):
+        raise NavigatorError("INVALID_EVENT_ID")
+    root = (Path(finding_root).expanduser() if finding_root else _finding_root()).resolve()
+    if (root == ROOT or ROOT in root.parents) and not (
+        root == ROOT / "survey" / "output" or ROOT / "survey" / "output" in root.parents
+    ):
+        raise NavigatorError("TRACKED_EVIDENCE_PATH_FORBIDDEN")
+    record = root / "private" / (event_id + ".json")
+    receipt_file = root / "receipts" / (event_id + ".json")
+    output_file = root / "tool-output" / (event_id + ".bin")
+    for file in (record, receipt_file, output_file):
+        if file.is_symlink() or not file.is_file():
+            raise NavigatorError("PROVENANCE_ARTIFACT_MISSING")
+    if record.stat().st_size > 48000 or receipt_file.stat().st_size > 8192 or output_file.stat().st_size > 2 * MAX_TOOL_OUTPUT + 100:
+        raise NavigatorError("PROVENANCE_ARTIFACT_OVERSIZED")
+    try:
+        raw_event = record.read_bytes()
+        receipt = json.loads(receipt_file.read_bytes())
+        event = json.loads(raw_event)
+        output = output_file.read_bytes()
+    except (ValueError, UnicodeError, OSError) as exc:
+        raise NavigatorError("PROVENANCE_ARTIFACT_INVALID") from exc
+    if (not isinstance(receipt, dict)
+            or receipt.get("private_evidence_state") != "PERSISTED_LOCAL"
+            or receipt.get("event_sha256") != _sha(raw_event)):
+        raise NavigatorError("PROVENANCE_RECEIPT_MISMATCH")
+    if (not isinstance(event, dict) or event.get("schema_version") != "sas-finding-event/v1"
+            or event.get("event_id") != event_id or event.get("event_type") != "FINDING_RECORDED"):
+        raise NavigatorError("PROVENANCE_EVENT_IDENTITY_MISMATCH")
+    finding = event.get("finding")
+    if not isinstance(finding, dict) or not isinstance(finding.get("measurements"), dict):
+        raise NavigatorError("PROVENANCE_EVENT_STRUCTURE_INVALID")
+    observed = finding["measurements"].get("tool_invocation_v1")
+    if not isinstance(observed, dict) or observed.get("schema_version") != RUN_SCHEMA:
+        raise NavigatorError("PROVENANCE_INVOCATION_SCHEMA_INVALID")
+    if observed.get("combined_output_sha256") != _sha(output):
+        raise NavigatorError("PROVENANCE_OUTPUT_MISMATCH")
+    selected_id = observed.get("registered_tool_id")
+    if selected_id not in SAFE_EXECUTORS:
+        raise NavigatorError("PROVENANCE_UNREGISTERED_TOOL")
+    code = ROOT / SAFE_EXECUTORS[selected_id]
+    source_match = (code.is_file() and not code.is_symlink()
+                    and observed.get("script_sha256") == _sha(code.read_bytes())
+                    and observed.get("command_registry_sha256") ==
+                    _sha((ROOT / REGISTRIES["commands"]).read_bytes()))
+    return {
+        "schema_version": "sas-agent-tool-verification/v1",
+        "event_id": event_id,
+        "tool_id": selected_id,
+        "event_integrity": "VERIFIED_LOCAL_HASH_RECEIPT",
+        "output_integrity": "VERIFIED_LOCAL_SHA256",
+        "current_source_binding": "MATCH" if source_match else "DIFFERS_OR_UNAVAILABLE",
+        "identity_attribution": "UNVERIFIED_LOCAL_PROCESS_CALLER",
+        "remote_source_attestation": False,
+        "host_effect_proven": False,
+    }
 
 
 def admit(request_path: str, finding_root: str | None = None) -> dict:
@@ -334,6 +399,9 @@ def main(argv=None) -> int:
     run_p.add_argument("--timeout", type=int, default=90)
     run_p.add_argument("--finding-root", help="Approved private local Findings root (offline fixtures)")
     run_p.add_argument("--request", help="Private replay-admission request for a recurring incident")
+    verify_p = sub.add_parser("verify")
+    verify_p.add_argument("--event-id", required=True)
+    verify_p.add_argument("--finding-root", help="Existing private Findings root")
     admit_p = sub.add_parser("admit")
     admit_p.add_argument("--request", required=True)
     admit_p.add_argument("--finding-root", help="Existing private SAS Findings root")
@@ -345,6 +413,8 @@ def main(argv=None) -> int:
             payload = describe(args.tool_id)
         elif args.action == "run":
             payload = run(args.tool_id, args.timeout, args.finding_root, args.request)
+        elif args.action == "verify":
+            payload = verify_invocation(args.event_id, args.finding_root)
         else:
             payload = admit(args.request, args.finding_root)
         print(json.dumps(payload, sort_keys=True))
