@@ -42,6 +42,11 @@ class AudioPathSourceTests(unittest.TestCase):
         self.assertEqual(probe['effect'], 'LOCAL_READ_ONLY')
         self.assertFalse(probe['requires_approval'])
         self.assertEqual(probe['physical_sound_proof'], 'INDEPENDENT_OPERATOR_WITNESS_REQUIRED')
+        manifest = json.loads((ROOT/'harness/api/agent-routing-manifest.json').read_text(encoding='utf-8'))
+        field = next(t for t in manifest['triggers'] if t['id'] == 'field-workflow-trigger')
+        self.assertIn('Bluetooth connected but no sound', field['deterministic_task_signals'])
+        self.assertIn('Bluetooth audio output silent', contract['signals'])
+        self.assertEqual(probe['decision_adapter'], 'harness/api/sas_bluetooth_silent_audio_route.py')
 
 
 POWERSHELL = shutil.which('powershell.exe') if os.name == 'nt' else shutil.which('pwsh')
