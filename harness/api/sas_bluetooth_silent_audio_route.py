@@ -10,7 +10,12 @@ import json
 import re
 import sys
 from collections.abc import Mapping
+from pathlib import Path
 
+# Direct CLI execution from any working directory must still locate its canonical owner.
+ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 from harness.api.sas_bluetooth_recovery_decision import decide
 
 SCHEMA = 'sas.bluetooth-silent-audio-route/v1'
