@@ -1,6 +1,8 @@
 """SineAudio recurrence: prevent repeated confirmation of already-failed sound."""
 import sys
 import unittest
+import subprocess
+import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,6 +60,15 @@ class SilentAudioTests(unittest.TestCase):
     def test_invalid_witness_fails_closed(self):
         req = case();req.update(audio_trace='CAPTURED', trace_receipt_ref=None)
         with self.assertRaises(ValueError): route(req)
+
+    def test_direct_cli_from_foreign_working_directory(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as temp:
+            completed = subprocess.run(
+                [sys.executable, str(ROOT/'harness/api/sas_bluetooth_silent_audio_route.py')],
+                input=json.dumps(case()), capture_output=True, text=True, cwd=temp, timeout=15)
+        self.assertEqual(completed.returncode, 0, completed.stderr)
+        self.assertEqual(json.loads(completed.stdout)['next_action'], 'CAPTURE_READONLY_AUDIO_PATH')
 
     def test_unexpected_key_fails_closed(self):
         req = case();req['unpair_now'] = True
