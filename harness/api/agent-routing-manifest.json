@@ -114,6 +114,8 @@
         "Bluetooth service stopped",
         "BluetoothUserService",
         "Bluetooth peripheral recovery",
+        "Bluetooth connected but no sound",
+        "Bluetooth audio output silent",
         "wireless mouse driver broke",
         "Fan Control diagnostics",
         "Fan Control window missing",
