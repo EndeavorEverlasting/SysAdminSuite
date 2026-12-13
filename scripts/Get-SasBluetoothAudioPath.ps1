@@ -53,5 +53,7 @@ $result = [ordered]@{
 }
 $file = Join-Path $destination ('audio-path-' + [guid]::NewGuid().ToString('N') + '.json')
 $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $file -Encoding UTF8
-[pscustomobject]@{Status='CAPTURED_PRIVATE';Evidence=$file;Effect='NONE';Roles=$readings.Count;PartialErrors=$errorsFound.Count} |
+$roleErrors = @($readings | Where-Object { -not [string]::IsNullOrWhiteSpace($_.Error) })
+$captureStatus = if($errorsFound.Count -gt 0 -or $roleErrors.Count -gt 0 -or $readings.Count -eq 0) { 'PARTIAL_EVIDENCE' } else { 'CAPTURED_PRIVATE' }
+[pscustomobject]@{Status=$captureStatus;Evidence=$file;Effect='NONE';Roles=$readings.Count;PartialErrors=($errorsFound.Count + $roleErrors.Count)} |
     ConvertTo-Json -Compress
