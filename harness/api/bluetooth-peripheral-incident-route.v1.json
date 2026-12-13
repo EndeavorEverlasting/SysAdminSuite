@@ -12,6 +12,8 @@
     "Bluetooth mouse not discoverable",
     "Bluetooth pairing PIN",
     "Bluetooth peripheral recovery",
+    "Bluetooth connected but no sound",
+    "Bluetooth audio output silent",
     "wireless mouse driver broke",
     "BluetoothUserService"
   ],
