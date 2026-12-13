@@ -20,7 +20,7 @@ class AudioPathSourceTests(unittest.TestCase):
         self.assertIn(r'SysAdminSuite\Evidence\Bluetooth', script)
         for evidence in ('Get-PnpDevice', 'Get-Service', 'Get-WinEvent', 'SasBluetoothAudioPath',
                          'PRIVATE_EVIDENCE_ROOT_REQUIRED', 'UNVERIFIED_REQUIRES_OPERATOR_WITNESS',
-                         'SAMPLE_ONLY_NOT_PHYSICAL_SOUND_PROOF'):
+                         'SAMPLE_ONLY_NOT_PHYSICAL_SOUND_PROOF', 'PARTIAL_EVIDENCE'):
             self.assertIn(evidence, script)
         for forbidden in ('Start-Service','Restart-Service','Disable-PnpDevice','Remove-PnpDevice',
                           'Set-Service','Remove-Item','Set-ItemProperty','Restart-Computer'):
