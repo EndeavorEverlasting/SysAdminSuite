@@ -17,7 +17,7 @@ class AudioPathSourceTests(unittest.TestCase):
 
     def test_audio_path_is_read_only_and_private(self):
         script = (ROOT/'scripts/Get-SasBluetoothAudioPath.ps1').read_text(encoding='utf-8')
-        self.assertIn('SysAdminSuite\Evidence\Bluetooth', script)
+        self.assertIn(r'SysAdminSuite\Evidence\Bluetooth', script)
         for evidence in ('Get-PnpDevice', 'Get-Service', 'Get-WinEvent', 'SasBluetoothAudioPath',
                          'PRIVATE_EVIDENCE_ROOT_REQUIRED', 'UNVERIFIED_REQUIRES_OPERATOR_WITNESS',
                          'SAMPLE_ONLY_NOT_PHYSICAL_SOUND_PROOF'):
