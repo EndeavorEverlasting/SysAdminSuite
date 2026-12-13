@@ -90,6 +90,19 @@
     "EXPOSE_RAW_DEVICE_IDS",
     "CLAIM_FUNCTIONAL_PROOF_WITHOUT_MOVEMENT_AND_CLICKS"
   ],
+  "silent_audio_inspection": {
+    "entrypoint": "Recover-BluetoothPeripheral.cmd -Action InspectAudio",
+    "source": "scripts/Get-SasBluetoothAudioPath.ps1",
+    "core_audio_source": "scripts/SasBluetoothAudioPath.cs",
+    "effect": "LOCAL_READ_ONLY",
+    "requires_approval": false,
+    "preconditions": ["FAILED_STATE_PRESERVED", "EXACT_OUTPUT_IDENTITY_FROM_PRIVATE_READBACK"],
+    "evidence": ["CORE_AUDIO_DEFAULT_RENDER_ROLES", "CORE_AUDIO_PEAK_SAMPLE", "AUDIO_AND_BLUETOOTH_PNP", "SERVICE_STATUS", "TIME_BOUNDED_SYSTEM_EVENTS"],
+    "host_proof": "WINDOWS_NATIVE_COMPILE_AND_CAPTURE_REQUIRED",
+    "physical_sound_proof": "INDEPENDENT_OPERATOR_WITNESS_REQUIRED",
+    "privacy": "PRIVATE_LOCAL_EVIDENCE_ONLY",
+    "no_effect": ["NO_SPEAKER_CYCLE", "NO_MODE_CHANGE", "NO_DISCONNECT", "NO_UNPAIR", "NO_DRIVER_OR_SERVICE_RESET"]
+  },
   "decision_gate": {
     "schema": "sas.bluetooth-recovery-decision/v1",
     "owner_issue": 581,
