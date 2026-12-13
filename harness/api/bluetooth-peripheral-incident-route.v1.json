@@ -93,6 +93,8 @@
   "silent_audio_inspection": {
     "entrypoint": "Recover-BluetoothPeripheral.cmd -Action InspectAudio",
     "source": "scripts/Get-SasBluetoothAudioPath.ps1",
+    "decision_adapter": "harness/api/sas_bluetooth_silent_audio_route.py",
+    "canonical_decision_delegate": "harness/api/sas_bluetooth_recovery_decision.py",
     "core_audio_source": "scripts/SasBluetoothAudioPath.cs",
     "effect": "LOCAL_READ_ONLY",
     "requires_approval": false,
