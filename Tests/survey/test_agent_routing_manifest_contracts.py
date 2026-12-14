@@ -180,7 +180,7 @@ if __name__ == "__main__":
 
 def test_dock_windows_agent_handoff_is_copyable_and_source_bound() -> None:
     handoff = read(ROOT / "docs/handoff/dock-incident-windows-live-certification.md")
-    assert "\\\`" not in handoff, "escaped backticks hide executable Windows handoff commands"
+    assert (chr(92) + "`") not in handoff, "escaped backticks hide executable Windows handoff commands"
     assert "```cmd" in handoff
     assert "Capture-DockIncident.cmd" in handoff
     assert "Get-SasDockUsbTopologyTrace" in handoff
