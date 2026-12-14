@@ -58,6 +58,14 @@ $observed = Get-SasDockEventEvidence -Channel System -Window $window -ProviderPa
 Assert-Dock ($queriedWindow.StartTime -ceq '2026-01-15T18:00:00.0000000Z' -and $queriedWindow.EndTime -ceq '2026-01-15T18:03:00.0010000Z') 'Native event query receives explicit UTC bounds'
 Assert-Dock ($observed.Events.Count -eq 2 -and $observed.Events[1].Provider -eq 'BTHUSB') 'Timeline keeps relevant records and excludes the exact end'
 Assert-Dock ($observed.OldestRetainedUtc -eq '2026-01-14T18:00:00.0000000Z') 'Oldest retained event is reported independently'
+$earlierFixtureRecords = $fixtureRecords
+$fixtureRecords = @(
+    @{ TimeCreated = $window.Start.AddMinutes(1); ProviderName = 'Microsoft-Windows-TaskScheduler'; Id = 201; Message = 'Task \\Lenovo\\SystemUpdate completed' },
+    @{ TimeCreated = $window.Start.AddMinutes(1); ProviderName = 'Microsoft-Windows-TaskScheduler'; Id = 201; Message = 'Task \\Unrelated\\Backup completed' }
+)
+$updaterTask = Get-SasDockEventEvidence -Channel 'Microsoft-Windows-TaskScheduler/Operational' -Window $window -MessagePattern 'Lenovo|Vantage|System.?Update|Dock'
+Assert-Dock ($updaterTask.Events.Count -eq 1 -and $updaterTask.Events[0].Message -match 'Lenovo') 'Scheduled updater tasks are selected by message without treating every scheduled task as Lenovo'
+$fixtureRecords = $earlierFixtureRecords
 Assert-Dock ((Get-SasDockEventEvidence -Channel Disabled -Window $window).Status -eq 'DISABLED') 'Disabled source is reported'
 Assert-Dock ((Get-SasDockEventEvidence -Channel Missing -Window $window).Status -eq 'UNAVAILABLE') 'Missing source is reported'
 $empty = Get-SasDockEventEvidence -Channel Empty -Window $window
