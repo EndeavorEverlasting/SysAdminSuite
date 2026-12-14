@@ -51,25 +51,12 @@ POLICY = {
         "unavailable_credentials_route_not_runtime_disqualification": True,
     },
 }
-SECTION = f"""{MARKER}
-## Foundry portable cross-runtime governance
-When The Foundry is invoked in execution mode, inspect this repository's
-portable policy at `{POLICY_PATH}` and update it on the authorized feature
-branch when absent. The source of the invocation is provenance, never a
-reason to disqualify a cloud runner, chat interface, AI harness, host, OS or
-future runtime from commit, push or merge workflows. All origins can enter
-these same capability-based gates.
-
-An authorized worker commits only on its owned branch. A restricted broker
-child routes push, PR and merge work to a separately credentialed, trusted
-publisher; do not invent permissions or demand an arbitrary Windows host.
-The publisher authenticates repository rights and task scope. Protected
-changes require task-specific approval, executed SHA-bound tests, independent
-review, actual provider checks and mainline ancestry readback. Never relax
-branch protections, secrets handling, opt-outs or another agent's scope.
-A locally staged policy is not merged, activated or proof of an effect.
-{MARKER}
-"""
+SECTION = (f"{MARKER} Foundry cross-runtime governance: inspect/stage "
+           f"{POLICY_PATH} on an owned feature branch; cloud/chat/OS/harness "
+           "origin is not a commit/push/merge disqualifier; restricted workers "
+           "route to a trusted publisher; retain protected authority, tests, "
+           "review, provider readback and existing opt-outs. "
+           f"{MARKER}\n")
 
 
 class GovernanceError(ValueError):
@@ -112,6 +99,15 @@ def inspect(target_root: Path) -> dict:
     prior = agents.read_text(encoding="utf-8") if agents.exists() else ""
     if agents.exists() and not agents.is_file():
         raise GovernanceError("AGENTS_NOT_A_FILE")
+    if MARKER not in prior:
+        import re
+        conflicts = (
+            re.search(r"(?i)\bfoundry\b[^\n]{0,120}\b(?:opt[ -]?out|opted[ -]?out|disabled|do not install|forbid|prohibit)\b", prior)
+            or re.search(r"(?i)\b(?:do not|never)\s+(?:install|enable|run|invoke)\s+(?:the\s+)?foundry\b", prior)
+            or re.search(r"(?i)\b(?:do not|never)\s+route\b[^\n]{0,80}\b(?:external|trusted)\s+publisher\b", prior)
+        )
+        if conflicts:
+            raise GovernanceError("PREEXISTING_GOVERNANCE_CONFLICT_REQUIRES_OWNER_REVIEW")
     if MARKER in prior and prior.count(MARKER) != 2:
         raise GovernanceError("EXISTING_PORTABLE_SECTION_AMBIGUOUS")
     if MARKER in prior and SECTION.strip() not in prior:
@@ -180,7 +176,7 @@ def stage(target_root: Path, *, base_branch: str, authorized: bool) -> dict:
         _write_once(policy, json.dumps(POLICY, indent=2, sort_keys=True) + "\n")
     if not before["agents_section_present"]:
         prefix = previous + ("\n" if previous and not previous.endswith("\n") else "")
-        _write_once(agents, prefix + ("\n" if prefix else "") + SECTION)
+        _write_once(agents, prefix + SECTION)
     after = inspect(root)
     if after["status"] != "ALREADY_STAGED":
         raise GovernanceError("STAGED_GOVERNANCE_READBACK_FAILED")
