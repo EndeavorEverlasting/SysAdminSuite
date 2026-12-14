@@ -89,16 +89,13 @@ def _safe_file(root: Path, relative: str) -> Path:
     return target
 
 
-def inspect(target_root: Path) -> dict:
-    root = _root(target_root)
-    policy = _safe_file(root, POLICY_PATH)
-    agents = _safe_file(root, "AGENTS.md")
+def _inspect_contents(prior: str, policy_text: str | None) -> dict:
+    """Shared policy check for Git worktrees and authenticated provider reads."""
+    if not isinstance(prior, str):
+        raise GovernanceError("INVALID_AGENT_INSTRUCTIONS")
     expected = json.dumps(POLICY, indent=2, sort_keys=True) + "\n"
-    if policy.exists() and (not policy.is_file() or policy.read_text(encoding="utf-8") != expected):
+    if policy_text is not None and (not isinstance(policy_text, str) or policy_text != expected):
         raise GovernanceError("EXISTING_POLICY_REQUIRES_SEMANTIC_RECONCILIATION")
-    prior = agents.read_bytes().decode("utf-8") if agents.exists() else ""
-    if agents.exists() and not agents.is_file():
-        raise GovernanceError("AGENTS_NOT_A_FILE")
     # Exclude only our exact generated section; later owner opt-outs still win.
     owner_instructions = prior.replace(SECTION, "", 1) if SECTION.strip() in prior else prior
     import re
@@ -114,12 +111,25 @@ def inspect(target_root: Path) -> dict:
         raise GovernanceError("EXISTING_PORTABLE_SECTION_AMBIGUOUS")
     if MARKER in prior and SECTION.strip() not in prior:
         raise GovernanceError("EXISTING_PORTABLE_SECTION_REQUIRES_REVIEW")
-    policy_present = policy.is_file()
+    policy_present = policy_text is not None
     section_present = MARKER in prior
     return {"schema": SCHEMA, "status": "ALREADY_STAGED" if policy_present and section_present else "STAGING_REQUIRED",
             "policy_present": policy_present, "agents_section_present": section_present,
             "changes": ([POLICY_PATH] if not policy_present else []) + (["AGENTS.md"] if not section_present else []),
             "provider_activated": False, "permission_granted": False}
+
+
+def inspect(target_root: Path) -> dict:
+    root = _root(target_root)
+    policy = _safe_file(root, POLICY_PATH)
+    agents = _safe_file(root, "AGENTS.md")
+    if agents.exists() and not agents.is_file():
+        raise GovernanceError("AGENTS_NOT_A_FILE")
+    if policy.exists() and not policy.is_file():
+        raise GovernanceError("GOVERNANCE_POLICY_NOT_A_FILE")
+    prior = agents.read_bytes().decode("utf-8") if agents.exists() else ""
+    policy_text = policy.read_bytes().decode("utf-8") if policy.exists() else None
+    return _inspect_contents(prior, policy_text)
 
 
 def _write_once(path: Path, data: str) -> None:
@@ -191,6 +201,108 @@ def stage(target_root: Path, *, base_branch: str, authorized: bool) -> dict:
         raise GovernanceError("STAGED_GOVERNANCE_READBACK_FAILED")
     return {**after, "status": "STAGED_LOCAL_ONLY", "branch": result.stdout.strip(),
             "changed_paths": before["changes"], "provider_activated": False,
+            "permission_granted": False}
+
+
+def _provider_file(row: object) -> tuple[str | None, str | None]:
+    """Verify the bytes of a provider source item against its Git blob OID."""
+    import hashlib
+    if row is None:
+        return None, None
+    if not isinstance(row, dict) or set(row) != {"sha", "content"}:
+        raise GovernanceError("INVALID_PROVIDER_FILE_RESPONSE")
+    data, oid = row.get("content"), row.get("sha")
+    if not isinstance(data, str) or not isinstance(oid, str):
+        raise GovernanceError("INVALID_PROVIDER_FILE_RESPONSE")
+    blob = data.encode("utf-8")
+    expected = hashlib.sha1(b"blob " + str(len(blob)).encode() + b"\x00" + blob).hexdigest()
+    if oid != expected:
+        raise GovernanceError("PROVIDER_FILE_BLOB_MISMATCH")
+    return data, oid
+
+
+def inspect_provider(repository: str, branch: str, *, read_branch, read_file) -> dict:
+    """Provider readback without local Git or OS assumptions.
+
+    read_branch(repo, branch) and read_file(repo, branch, path) MUST be supplied
+    by a separately authorized provider transport; mock/caller data is not
+    independent attestation or permission to mutate repository settings.
+    """
+    import re
+    if (not isinstance(repository, str)
+            or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repository)
+            or not isinstance(branch, str) or not re.fullmatch(r"[A-Za-z0-9_./-]+", branch)
+            or ".." in branch.split("/") or not callable(read_branch)
+            or not callable(read_file)):
+        raise GovernanceError("INVALID_PROVIDER_TARGET_OR_CALLBACK")
+    meta = read_branch(repository, branch)
+    if (not isinstance(meta, dict) or meta.get("repository") != repository
+            or not isinstance(meta.get("default_branch"), str)
+            or not isinstance(meta.get("head_sha"), str)
+            or not re.fullmatch(r"[0-9a-f]{40}", meta["head_sha"])):
+        raise GovernanceError("PROVIDER_BRANCH_IDENTITY_UNVERIFIED")
+    agents, agent_sha = _provider_file(read_file(repository, branch, "AGENTS.md"))
+    policy, policy_sha = _provider_file(read_file(repository, branch, POLICY_PATH))
+    state = _inspect_contents(agents or "", policy)
+    return {**state, "repository": repository, "branch": branch,
+            "default_branch": meta["default_branch"],
+            "head_sha": meta["head_sha"],
+            "agents_sha": agent_sha, "policy_sha": policy_sha,
+            "provider_authenticated": False}
+
+
+def stage_provider(repository: str, branch: str, *, authorized: bool,
+                   read_branch, read_file, write_file) -> dict:
+    """Additively stage governance using an injected, trusted provider writer.
+
+    No Git checkout required (chat/cloud eligible). No credential/bootstrap
+    grant is created. Each update checks expected file SHA and prior head;
+    source readback must match. A partial write is a typed repair boundary.
+    """
+    before = inspect_provider(repository, branch, read_branch=read_branch,
+                              read_file=read_file)
+    if before["status"] == "ALREADY_STAGED":
+        return before
+    if not authorized:
+        raise GovernanceError("TASK_SPECIFIC_SOURCE_MUTATION_AUTHORITY_REQUIRED")
+    if branch == before["default_branch"]:
+        raise GovernanceError("OWNED_NONDEFAULT_BRANCH_REQUIRED")
+    if not callable(write_file):
+        raise GovernanceError("TRUSTED_PROVIDER_WRITER_REQUIRED")
+    prefix, _ = _provider_file(read_file(repository, branch, "AGENTS.md"))
+    original_prefix = prefix or ""
+    planned = []
+    if not before["policy_present"]:
+        planned.append((POLICY_PATH, json.dumps(POLICY, indent=2, sort_keys=True) + "\n"))
+    if not before["agents_section_present"]:
+        separator = "\n" if original_prefix and not original_prefix.endswith("\n") else ""
+        planned.append(("AGENTS.md", original_prefix + separator + SECTION))
+    expected_head = before["head_sha"]
+    written = []
+    for path, new_text in planned:
+        current = inspect_provider(repository, branch, read_branch=read_branch,
+                                   read_file=read_file)
+        if current["head_sha"] != expected_head:
+            raise GovernanceError("PROVIDER_BRANCH_HEAD_CHANGED_RECONCILE_PARTIAL_STAGE")
+        file_sha = current["policy_sha"] if path == POLICY_PATH else current["agents_sha"]
+        result = write_file(repository, branch, path, file_sha, expected_head, new_text)
+        if (not isinstance(result, dict)
+                or not isinstance(result.get("commit_sha"), str)
+                or not __import__("re").fullmatch(r"[0-9a-f]{40}", result["commit_sha"])):
+            raise GovernanceError("PROVIDER_WRITE_RESPONSE_UNVERIFIED_RECONCILE_PARTIAL_STAGE")
+        expected_head = result["commit_sha"]
+        check = inspect_provider(repository, branch, read_branch=read_branch,
+                                 read_file=read_file)
+        item, _ = _provider_file(read_file(repository, branch, path))
+        if check["head_sha"] != expected_head or item != new_text:
+            raise GovernanceError("PROVIDER_WRITE_READBACK_UNVERIFIED_RECONCILE_PARTIAL_STAGE")
+        written.append(path)
+    final = inspect_provider(repository, branch, read_branch=read_branch,
+                             read_file=read_file)
+    if final["status"] != "ALREADY_STAGED":
+        raise GovernanceError("PROVIDER_STAGING_INCOMPLETE_RECONCILE")
+    return {**final, "status": "PROVIDER_STAGED_SOURCE_READBACK",
+            "changed_paths": written, "provider_activated": False,
             "permission_granted": False}
 
 
