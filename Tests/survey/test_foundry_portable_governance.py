@@ -142,6 +142,13 @@ class PortableGovernanceTests(unittest.TestCase):
         self.assertTrue(p.read_bytes().startswith(original))
         self.assertEqual(inspect(self.root)["status"], "ALREADY_STAGED")
 
+    def test_dangling_origin_head_does_not_authorize_governance_write(self):
+        subprocess.run(["git", "-C", str(self.root), "symbolic-ref",
+                        "refs/remotes/origin/HEAD", "refs/remotes/origin/missing"], check=True)
+        with self.assertRaisesRegex(GovernanceError, "DEFAULT_BRANCH_REF_NOT_RESOLVED"):
+            stage(self.root, base_branch="missing", authorized=True)
+        self.assertFalse((self.root / POLICY_PATH).exists())
+
     def test_existing_policy_preserved_without_overwrite(self):
         path = self.root / POLICY_PATH
         path.parent.mkdir(parents=True)
