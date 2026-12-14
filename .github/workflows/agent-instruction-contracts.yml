@@ -169,7 +169,7 @@ jobs:
           python3 Tests/survey/test_developer_workstation_agent_harness_contracts.py
           python3 Tests/survey/test_e2e_default_posture_contracts.py
           python3 Tests/survey/test_field_guide_cmd_first_contracts.py
-      - name: Foundry governance on Linux — 29 behavioral canaries
+      - name: Foundry governance on Linux — behavioral canaries
         run: python -m unittest discover -s Tests/survey -p test_foundry_portable_governance.py -v
       - name: Foundry v2.5 stack integration on Linux
         run: |
@@ -208,7 +208,7 @@ jobs:
       - name: Bluetooth field and sealed release Windows validation
         shell: pwsh
         run: python -m unittest discover -s Tests/survey -p test_bluetooth_incident_route.py -v
-      - name: Foundry governance on Windows — 29 behavioral canaries
+      - name: Foundry governance on Windows — behavioral canaries
         shell: pwsh
         run: python -m unittest discover -s Tests/survey -p test_foundry_portable_governance.py -v
       - name: Foundry v2.5 stack integration on Windows
