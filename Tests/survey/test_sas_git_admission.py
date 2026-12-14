@@ -154,6 +154,17 @@ class AdmissionTests(unittest.TestCase):
                                     capture_output=True, text=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout)["decision"], "MERGE_ELIGIBLE")
+            for action in (["merge"], {"kind": "merge"}):
+                with self.subTest(action=action):
+                    invalid = fixture()
+                    invalid["action"] = action
+                    path.write_text(json.dumps(invalid), encoding="utf-8")
+                    denied = subprocess.run([sys.executable, str(SCRIPT), "--input", str(path)],
+                                            capture_output=True, text=True, check=False)
+                    self.assertEqual(denied.returncode, 2, denied.stderr)
+                    payload = json.loads(denied.stdout)
+                    self.assertEqual(payload["decision"], "HOLD")
+                    self.assertIn("UNKNOWN_ACTION", payload["reasons"])
             path.write_text("{invalid", encoding="utf-8")
             rejected = subprocess.run([sys.executable, str(SCRIPT), "--input", str(path)],
                                       capture_output=True, text=True, check=False)
