@@ -342,5 +342,38 @@ class ProviderOnlyHarnessTests(unittest.TestCase):
         self.assertEqual(self.puts,[])
 
 
+class FoundryV25ReviewPolicyTests(unittest.TestCase):
+    def test_unprotected_trusted_policy_can_defer_without_fabricating_approval(self):
+        proofs = {"task_authorized": True, "owned_branch": True,
+                  "publisher_available": True, "exact_head_tested": True,
+                  "required_checks": True, "provider_mergeable": True,
+                  "protected": False, "independent_review": False,
+                  "trusted_main_policy_verified": True,
+                  "routine_fallback_qualified": True,
+                  "changes_requested": False, "unresolved_review_findings": False}
+        result = admit("MERGE_MAIN", {"harness": "ChatGPT-Web", "os": "Linux"}, proofs)
+        self.assertEqual(result["status"], "VERIFY_WITH_TRUSTED_MERGER")
+        self.assertEqual(result["review_disposition"], "REVIEW_DEFERRED_NOT_APPROVED")
+        self.assertFalse(result["effect_performed"])
+        self.assertFalse(result["provider_permission_proved"])
+
+    def test_deferment_never_applies_to_protected_or_unverified_paths(self):
+        proof = {"task_authorized": True, "owned_branch": True,
+                 "publisher_available": True, "exact_head_tested": True,
+                 "required_checks": True, "provider_mergeable": True,
+                 "protected": False, "independent_review": False,
+                 "trusted_main_policy_verified": True,
+                 "routine_fallback_qualified": True,
+                 "changes_requested": False, "unresolved_review_findings": False}
+        for changed in (
+            {"protected": True, "task_specific_grant": True},
+            {"protected": None}, {"trusted_main_policy_verified": False},
+            {"routine_fallback_qualified": False}, {"changes_requested": True},
+            {"unresolved_review_findings": True}):
+            candidate = dict(proof, **changed)
+            with self.subTest(changed=changed):
+                self.assertEqual(admit("MERGE_MAIN", {"os": "unknown"}, candidate)["status"], "HOLD")
+
+
 if __name__ == "__main__":
     unittest.main()
