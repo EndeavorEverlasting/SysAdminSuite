@@ -138,6 +138,21 @@ def _write_once(path: Path, data: str) -> None:
             os.unlink(temp)
 
 
+def _observed_default_branch(root: Path) -> str:
+    """Require a known local origin/HEAD before a mutation; no `main` guess."""
+    try:
+        default = subprocess.run(
+            ["git", "-C", str(root), "symbolic-ref", "--quiet", "--short",
+             "refs/remotes/origin/HEAD"],
+            capture_output=True, text=True, check=False, timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise GovernanceError("DEFAULT_BRANCH_NOT_OBSERVED") from exc
+    ref = default.stdout.strip()
+    if default.returncode or not ref.startswith("origin/") or ref == "origin/":
+        raise GovernanceError("DEFAULT_BRANCH_NOT_OBSERVED")
+    return ref[len("origin/"):]
+
+
 def stage(target_root: Path, *, base_branch: str, authorized: bool) -> dict:
     """Stage additive policy on an owned feature branch; do not commit/push/merge."""
     root = _root(target_root)
@@ -148,12 +163,15 @@ def stage(target_root: Path, *, base_branch: str, authorized: bool) -> dict:
         raise GovernanceError("TASK_SPECIFIC_SOURCE_MUTATION_AUTHORITY_REQUIRED")
     if not isinstance(base_branch, str) or not base_branch.strip():
         raise GovernanceError("DEFAULT_BRANCH_UNVERIFIED")
+    observed_default = _observed_default_branch(root)
+    if base_branch != observed_default:
+        raise GovernanceError("DECLARED_DEFAULT_BRANCH_MISMATCH")
     try:
         result = subprocess.run(["git", "-C", str(root), "symbolic-ref", "--quiet", "--short", "HEAD"],
                                 capture_output=True, text=True, check=False, timeout=15)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise GovernanceError("OWNED_FEATURE_BRANCH_UNVERIFIED") from exc
-    if result.returncode or not result.stdout.strip() or result.stdout.strip() == base_branch:
+    if result.returncode or not result.stdout.strip() or result.stdout.strip() == observed_default:
         raise GovernanceError("OWNED_NONDEFAULT_BRANCH_REQUIRED")
     policy = _safe_file(root, POLICY_PATH)
     agents = _safe_file(root, "AGENTS.md")
@@ -208,7 +226,7 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=["inspect", "stage"])
     parser.add_argument("--target-root", type=Path, required=True)
-    parser.add_argument("--base-branch", default="main")
+    parser.add_argument("--base-branch", help="verified target default branch; required for stage")
     parser.add_argument("--authorized", action="store_true")
     args = parser.parse_args(argv)
     try:
