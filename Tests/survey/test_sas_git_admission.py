@@ -102,6 +102,32 @@ class AdmissionTests(unittest.TestCase):
         x["verification"]["checks"] = []
         self.assertIn("CHECKS_MISSING", module.assess(x)["reasons"])
 
+    def test_optional_green_checks_are_accepted_with_required_green(self):
+        x = fixture()
+        x["verification"]["checks"].append(
+            {"name": "informational", "required": False,
+             "head_sha": SHA_A, "conclusion": "success"})
+        self.assertEqual(module.assess(x)["decision"], "MERGE_ELIGIBLE")
+
+    def test_optional_failing_check_requires_diagnosis(self):
+        x = fixture()
+        x["verification"]["checks"].append(
+            {"name": "additional", "required": False,
+             "head_sha": SHA_A, "conclusion": "failure"})
+        self.assertIn("CHECK_NOT_GREEN", module.assess(x)["reasons"])
+
+    def test_only_optional_checks_cannot_satisfy_required_floor(self):
+        x = fixture()
+        x["verification"]["checks"][0]["required"] = False
+        self.assertIn("REQUIRED_CHECK_NOT_PROVED", module.assess(x)["reasons"])
+
+    def test_invalid_check_names_fail_closed(self):
+        for name in ({"bad": True}, True, " ", ""):
+            with self.subTest(name=name):
+                x = fixture()
+                x["verification"]["checks"][0]["name"] = name
+                self.assertIn("INVALID_CHECK", module.assess(x)["reasons"])
+
     def test_e2e_required_for_runtime_change(self):
         x = fixture()
         x["verification"]["e2e"] = {"applicable": True, "passed": False, "head_sha": SHA_A}
@@ -165,6 +191,20 @@ class AdmissionTests(unittest.TestCase):
                     payload = json.loads(denied.stdout)
                     self.assertEqual(payload["decision"], "HOLD")
                     self.assertIn("UNKNOWN_ACTION", payload["reasons"])
+            for name in ({"invalid": True}, " ", True):
+                with self.subTest(check_name=name):
+                    invalid = fixture()
+                    invalid["verification"]["checks"][0]["name"] = name
+                    path.write_text(json.dumps(invalid), encoding="utf-8")
+                    denied = subprocess.run([sys.executable, str(SCRIPT), "--input", str(path)],
+                                            capture_output=True, text=True, check=False)
+                    self.assertEqual(denied.returncode, 2, denied.stderr)
+                    self.assertIn("INVALID_CHECK", json.loads(denied.stdout)["reasons"])
+            path.write_text("[" * 1800 + "0" + "]" * 1800, encoding="utf-8")
+            too_deep = subprocess.run([sys.executable, str(SCRIPT), "--input", str(path)],
+                                      capture_output=True, text=True, check=False)
+            self.assertEqual(too_deep.returncode, 2, too_deep.stderr)
+            self.assertEqual(json.loads(too_deep.stdout)["decision"], "HOLD")
             path.write_text("{invalid", encoding="utf-8")
             rejected = subprocess.run([sys.executable, str(SCRIPT), "--input", str(path)],
                                       capture_output=True, text=True, check=False)
