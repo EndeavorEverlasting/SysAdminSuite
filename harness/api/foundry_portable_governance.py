@@ -94,10 +94,16 @@ def _inspect_contents(prior: str, policy_text: str | None) -> dict:
     if not isinstance(prior, str):
         raise GovernanceError("INVALID_AGENT_INSTRUCTIONS")
     expected = json.dumps(POLICY, indent=2, sort_keys=True) + "\n"
-    if policy_text is not None and (not isinstance(policy_text, str) or policy_text != expected):
+    # Checkout line endings are not semantic changes to this JSON policy.
+    # Preserve original instruction bytes separately during staged writes.
+    if policy_text is not None and (
+            not isinstance(policy_text, str)
+            or policy_text.replace("\r\n", "\n") != expected):
         raise GovernanceError("EXISTING_POLICY_REQUIRES_SEMANTIC_RECONCILIATION")
+    normalized_prior = prior.replace("\r\n", "\n")
     # Exclude only our exact generated section; later owner opt-outs still win.
-    owner_instructions = prior.replace(SECTION, "", 1) if SECTION.strip() in prior else prior
+    owner_instructions = (normalized_prior.replace(SECTION, "", 1)
+                          if SECTION.strip() in normalized_prior else normalized_prior)
     import re
     conflicts = (
             re.search(r"(?i)\bfoundry\b[^\n]{0,120}\b(?:opt[ -]?out|opted[ -]?out|disabled|do not install|forbid|prohibit)\b", owner_instructions)
@@ -107,12 +113,12 @@ def _inspect_contents(prior: str, policy_text: str | None) -> dict:
     )
     if conflicts:
         raise GovernanceError("PREEXISTING_GOVERNANCE_CONFLICT_REQUIRES_OWNER_REVIEW")
-    if MARKER in prior and prior.count(MARKER) != 2:
+    if MARKER in normalized_prior and normalized_prior.count(MARKER) != 2:
         raise GovernanceError("EXISTING_PORTABLE_SECTION_AMBIGUOUS")
-    if MARKER in prior and SECTION.strip() not in prior:
+    if MARKER in normalized_prior and SECTION.strip() not in normalized_prior:
         raise GovernanceError("EXISTING_PORTABLE_SECTION_REQUIRES_REVIEW")
     policy_present = policy_text is not None
-    section_present = MARKER in prior
+    section_present = MARKER in normalized_prior
     return {"schema": SCHEMA, "status": "ALREADY_STAGED" if policy_present and section_present else "STAGING_REQUIRED",
             "policy_present": policy_present, "agents_section_present": section_present,
             "changes": ([POLICY_PATH] if not policy_present else []) + (["AGENTS.md"] if not section_present else []),
@@ -246,8 +252,16 @@ def inspect_provider(repository: str, branch: str, *, read_branch, read_file) ->
             or not isinstance(meta.get("head_sha"), str)
             or not re.fullmatch(r"[0-9a-f]{40}", meta["head_sha"])):
         raise GovernanceError("PROVIDER_BRANCH_IDENTITY_UNVERIFIED")
-    agents, agent_sha = _provider_file(read_file(repository, branch, "AGENTS.md"))
-    policy, policy_sha = _provider_file(read_file(repository, branch, POLICY_PATH))
+    # Use the one observed immutable commit for both file reads. Confirm the
+    # moving branch has not advanced before issuing a governance certificate.
+    observed_head = meta["head_sha"]
+    agents, agent_sha = _provider_file(read_file(repository, observed_head, "AGENTS.md"))
+    policy, policy_sha = _provider_file(read_file(repository, observed_head, POLICY_PATH))
+    after = read_branch(repository, branch)
+    if (not isinstance(after, dict) or after.get("repository") != repository
+            or after.get("head_sha") != observed_head
+            or after.get("default_branch") != meta["default_branch"]):
+        raise GovernanceError("PROVIDER_SNAPSHOT_CHANGED_RETRY_BEFORE_EFFECT")
     state = _inspect_contents(agents or "", policy)
     return {**state, "repository": repository, "branch": branch,
             "default_branch": meta["default_branch"],
@@ -274,7 +288,7 @@ def stage_provider(repository: str, branch: str, *, authorized: bool,
         raise GovernanceError("OWNED_NONDEFAULT_BRANCH_REQUIRED")
     if not callable(write_file):
         raise GovernanceError("TRUSTED_PROVIDER_WRITER_REQUIRED")
-    prefix, _ = _provider_file(read_file(repository, branch, "AGENTS.md"))
+    prefix, _ = _provider_file(read_file(repository, before["head_sha"], "AGENTS.md"))
     original_prefix = prefix or ""
     planned = []
     if not before["policy_present"]:
@@ -289,6 +303,8 @@ def stage_provider(repository: str, branch: str, *, authorized: bool,
                                    read_file=read_file)
         if current["head_sha"] != expected_head:
             raise GovernanceError("PROVIDER_BRANCH_HEAD_CHANGED_RECONCILE_PARTIAL_STAGE")
+        if current["default_branch"] == branch:
+            raise GovernanceError("PROVIDER_BRANCH_BECAME_DEFAULT_RECONCILE_PARTIAL_STAGE")
         file_sha = current["policy_sha"] if path == POLICY_PATH else current["agents_sha"]
         result = write_file(repository, branch, path, file_sha, expected_head, new_text)
         if (not isinstance(result, dict)
@@ -298,8 +314,9 @@ def stage_provider(repository: str, branch: str, *, authorized: bool,
         expected_head = result["commit_sha"]
         check = inspect_provider(repository, branch, read_branch=read_branch,
                                  read_file=read_file)
-        item, _ = _provider_file(read_file(repository, branch, path))
-        if check["head_sha"] != expected_head or item != new_text:
+        item, _ = _provider_file(read_file(repository, check["head_sha"], path))
+        if (check["head_sha"] != expected_head or item != new_text
+                or check["default_branch"] == branch):
             raise GovernanceError("PROVIDER_WRITE_READBACK_UNVERIFIED_RECONCILE_PARTIAL_STAGE")
         written.append(path)
     final = inspect_provider(repository, branch, read_branch=read_branch,
