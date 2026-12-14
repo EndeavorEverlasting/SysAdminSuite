@@ -26,6 +26,12 @@ class AudioPathSourceTests(unittest.TestCase):
                           'Set-Service','Remove-Item','Set-ItemProperty','Restart-Computer'):
             self.assertNotIn(forbidden, script)
 
+    def test_empty_event_window_is_not_partial_coverage(self):
+        # Host capture 2026-12-13: Get-WinEvent throws NoMatchingEventsFound for a quiet
+        # window, which falsely downgraded a complete capture to PARTIAL_EVIDENCE.
+        script = (ROOT/'scripts/Get-SasBluetoothAudioPath.ps1').read_text(encoding='utf-8')
+        self.assertIn("-notlike 'NoMatchingEventsFound*'", script)
+
     def test_core_audio_is_read_only_render_roles(self):
         source = (ROOT/'scripts/SasBluetoothAudioPath.cs').read_text(encoding='utf-8')
         self.assertIn('GetDefaultAudioEndpoint(0, role', source)

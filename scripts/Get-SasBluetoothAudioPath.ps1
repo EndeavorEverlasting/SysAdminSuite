@@ -38,7 +38,12 @@ try {
     } -ErrorAction Stop | Where-Object {
         $_.ProviderName -match 'Bluetooth|BTH|Audio|Kernel-PnP|Service Control Manager'
     } | Select-Object -First 80 TimeCreated,ProviderName,Id,LevelDisplayName)
-} catch { $errorsFound.Add('SYSTEM_EVENT_COVERAGE: ' + $_.Exception.Message) }
+} catch {
+    # An empty window is complete coverage with zero matching events, not a collector failure.
+    if($_.FullyQualifiedErrorId -notlike 'NoMatchingEventsFound*') {
+        $errorsFound.Add('SYSTEM_EVENT_COVERAGE: ' + $_.Exception.Message)
+    }
+}
 $result = [ordered]@{
     schema = 'sas.bluetooth-audio-path-observation/v1'
     capture_utc = (Get-Date).ToUniversalTime().ToString('o')
