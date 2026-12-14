@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Inspect','StartUserService','EnsureServices','RestartAdapter','ReenumerateAdapter')][string]$Action='Inspect',
+    [ValidateSet('Inspect','InspectAudio','StartUserService','EnsureServices','RestartAdapter','ReenumerateAdapter')][string]$Action='Inspect',
     [string]$InstanceId,
     [ValidatePattern('^$|^BluetoothUserService_[a-zA-Z0-9]+$')][string]$ServiceName,
     [string]$OutputRoot = (Join-Path $env:LOCALAPPDATA 'SysAdminSuite\Evidence\Bluetooth')
@@ -8,6 +8,16 @@ param(
 $ErrorActionPreference='Stop'
 $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
 New-Item -ItemType Directory -Path $run -Force | Out-Null
+if($Action -eq 'InspectAudio') {
+    # Native read-only audio diagnosis, preserving pairings and the current failure.
+    try {
+        & (Join-Path $PSScriptRoot 'Get-SasBluetoothAudioPath.ps1') -OutputRoot $run
+        exit 0
+    } catch {
+        Write-Error ('AUDIO_PATH_CAPTURE_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
 function Get-ScreenshotPreference {
     $key=Get-Item -LiteralPath 'HKCU:\Control Panel\Keyboard'
     $exists=$key.GetValueNames() -contains 'PrintScreenKeyForSnippingEnabled'
