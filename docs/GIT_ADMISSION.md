@@ -39,7 +39,12 @@ mergeable non-draft PR, dependency resolution, reviewed diff scope,
 an independently approved exact-head review, at least one named required green
 check tied to the same head, provider-observed evidence, and applicable
 E2E-on-head proof (or a documented non-applicable reason). Protected changes
-require their separate authorization. `MERGE_ELIGIBLE` is a decision only;
+require their separate authorization. The `verification.checks` envelope
+may include optional green checks; every named check must have a nonblank
+string name, exact candidate SHA, boolean `required` field, and `success`
+conclusion. At least one required check must be present. An actually failing
+optional check is investigated rather than silently suppressed.
+`MERGE_ELIGIBLE` is a decision only;
 the evaluator performs no Git or provider action.
 
 Malformed, omitted, stale, mixed-head, red, unreviewed or unsafe inputs
@@ -48,8 +53,14 @@ A passing envelope is **caller-reported**, not cryptographically authenticated.
 Before a real merge, the executing adapter independently retrieves current
 provider state, compares head and base again, validates the independent review
 and required checks on the exact head, and executes GitHub's expected-head
-merge API or the corresponding provider's guarded merge. Retry after refresh
-rather than silently merging a newly advanced head.
+merge API or the corresponding provider's guarded merge. An expected-head
+SHA guards the head only, **not the base**: immediately before PUT, retrieve
+both base and head from the provider, compare to the admitted snapshots, and
+abort/requalify if either has advanced. After PUT, read back both PR and main
+and report the actual base/merge commit observed; if the base advanced during
+the API race, do not claim an earlier base was merged or roll back an already
+successful merge. Treat unknown PUT outcomes as requiring reconciliation,
+not as proof that the merge failed.
 
 ## Convergence loop
 
