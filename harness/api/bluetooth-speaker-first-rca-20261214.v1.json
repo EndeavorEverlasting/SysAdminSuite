@@ -1,0 +1,221 @@
+{
+  "schema": "sas.bluetooth.speaker-first-rca-handoff/v1",
+  "owner": "SysAdminSuite",
+  "parent_issue": 580,
+  "dependent_issues": [
+    564,
+    581,
+    582,
+    583
+  ],
+  "incident": {
+    "reported_local": "2026-12-14T10:48:00-05:00",
+    "timezone": "America/New_York",
+    "operator_report": "Apparent Lenovo driver cycle; Bluetooth peripheral disruption; mouse switched to alternate wireless mode.",
+    "screenshot_observed_local": "2026-12-14T10:51:00-05:00",
+    "screenshot_states": [
+      {
+        "target": "SineAudio DS6345",
+        "windows_ui": "Connected audio",
+        "audible_playback": "UNKNOWN",
+        "priority": 1
+      },
+      {
+        "target": "ProtoArc EM11 NL",
+        "windows_ui": "Connected",
+        "physical_mouse_transport": "ALTERNATE_WIRELESS_FALLBACK_REPORTED",
+        "bluetooth_physical_acceptance": "UNKNOWN",
+        "priority": 2
+      },
+      {
+        "target": "keyboard",
+        "operator_report": "ALREADY_WORKING_IN_WIRELESS_MODE",
+        "repair_scope": "EXCLUDED"
+      }
+    ],
+    "radio_ui": "ON",
+    "causal_attribution": "UNKNOWN",
+    "privacy": "PRIVATE_RAW_HOST_RECEIPTS_ONLY"
+  },
+  "current_source": {
+    "main_collectors": [
+      "Capture-DockIncident.cmd",
+      "Recover-BluetoothPeripheral.cmd -Action Inspect",
+      "SasBluetooth.cmd capabilities",
+      "SasBluetooth.cmd list"
+    ],
+    "conditional_audio_collector": {
+      "command": "Recover-BluetoothPeripheral.cmd -Action InspectAudio",
+      "source_pr": 595,
+      "source_sha_at_handoff": "9ba3291e4ce214505f9236e4fc4f52efd70a9b92",
+      "source_state_at_handoff": "DRAFT_UNMERGED",
+      "precondition": "Verify current checked-out or sealed runtime actually implements InspectAudio before launch; do not assume the draft PR was merged or installed."
+    },
+    "dock_usb_ancestry_pr": {
+      "pr": 602,
+      "source_sha_at_handoff": "f296d29237998a01245e1a9a4fc4c83b50156a42",
+      "source_state_at_handoff": "OPEN_UNMERGED"
+    }
+  },
+  "prior_evidence": [
+    {
+      "at": "2026-12-09",
+      "fact": "Operator-reported 47 Intel radio command timeouts; reboot cleared observed timeouts but not speaker discovery.",
+      "causality": "NOT_ISOLATED"
+    },
+    {
+      "at": "2026-12-13",
+      "fact": "Native audio-path inspection found Sine A2DP default in all render roles and meter signal while speaker was silent; after targeted KS connection request sound was heard, without observed UNPLUGGED transition.",
+      "causality": "NOT_ISOLATED"
+    },
+    {
+      "at": "2026-12-13T21:33:08-05:00",
+      "fact": "Native historical evidence supports USB descriptor enumeration/start failure beneath Lenovo dock hubs; Microsoft usb.inf failure placeholder, without confirmed driver package replacement or Lenovo updater initiation.",
+      "causality": "NOT_PROVEN_RELATED"
+    }
+  ],
+  "ordered_gates": [
+    {
+      "id": "ADMIT_AND_RECOVER",
+      "effect": "READ_ONLY",
+      "action": "Recover latest actual main, clean owned checkout or verified sealed runtime, local private finding/attempt receipts and supported native tools. Protect dirty work. If network/freshness admission is inconclusive, do not mutate network settings.",
+      "proof": "EXACT_SOURCE_AND_RUNTIME_SELECTED"
+    },
+    {
+      "id": "PRESERVE_1048_TIMELINE",
+      "effect": "READ_ONLY",
+      "command": "Capture-DockIncident.cmd -Start \"2026-12-14T10:38:00-05:00\" -End \"2026-12-14T10:52:00-05:00\" -Observation \"10:48 apparent Lenovo driver cycle and Bluetooth disconnects; screenshot at 10:51 shows speaker Connected audio; mouse alternate wireless fallback.\"",
+      "condition": "Only after launch admission; historic window end exclusive. Extend with adjacent capture if later events materially matter.",
+      "proof": "PRIVATE_COVERAGE_AND_TIMESTAMPED_EVENTS"
+    },
+    {
+      "id": "SPEAKER_BASELINE",
+      "effect": "READ_ONLY",
+      "commands": [
+        "Recover-BluetoothPeripheral.cmd -Action Inspect",
+        "SasBluetooth.cmd capabilities",
+        "SasBluetooth.cmd list"
+      ],
+      "proof": "SPEAKER_ASSOCIATION_RADIO_SERVICE_INDEPENDENT_STATES"
+    },
+    {
+      "id": "SPEAKER_AUDIO_PATH",
+      "effect": "READ_ONLY",
+      "command": "Recover-BluetoothPeripheral.cmd -Action InspectAudio",
+      "condition": "Available only with verified matching source/runtime; else mark SOURCE_UNAVAILABLE and use existing supported read-only Windows native endpoint inventory; do not fabricate output.",
+      "proof": "EXACT_A2DP_RENDER_ROLE_ENDPOINT_METER_OR_COVERAGE_GAP"
+    },
+    {
+      "id": "SPEAKER_EXPERIMENT",
+      "effect": "REQUIRES_EXACT_OPERATOR_APPROVAL",
+      "condition": "Only after captured baseline and replay-admission check; choose single smallest falsifiable effect. Prior Dec 13 KS connection request restored sound but does not prove it is safe or effective on this recurrence.",
+      "allowed_candidates": [
+        "EXACT_TARGET_CONNECTION_REQUEST_RETAIN_ASSOCIATION",
+        "PHYSICAL_POWER_CYCLE",
+        "PHYSICAL_MODE_CYCLE",
+        "EXACT_TARGET_DISCONNECT_RECONNECT_RETAIN_ASSOCIATION"
+      ],
+      "proof": "BEFORE_AFTER_ENDPOINT_STATE_AND_AUDIBLE_WITNESS",
+      "forbidden": [
+        "UNPAIR_WITHOUT_SEPARATE_JUSTIFICATION",
+        "RADIO_RESET",
+        "DRIVER_INSTALL",
+        "SERVICE_POLICY_CHANGE",
+        "REBOOT"
+      ]
+    },
+    {
+      "id": "SPEAKER_ACCEPTANCE",
+      "effect": "READ_ONLY_PLUS_OPERATOR_AUDIO_WITNESS",
+      "proof": "OPERATOR_HEARD_SOUND_AND_TARGET_ROUTE_CONFIRMED",
+      "next": "Only after speaker success, proceed to mouse."
+    },
+    {
+      "id": "MOUSE_AFTER_SPEAKER",
+      "effect": "REQUIRES_APPROVAL_IF_CONNECTION_MUTATES",
+      "proof": "EXACT_MOUSE_BLUETOOTH_TRANSPORT_AND_PHYSICAL_MOVEMENT_CLICKS",
+      "condition": "Preserve functioning alternate wireless mode and keyboard. Never infer Bluetooth transport from the Windows Connected tile alone."
+    },
+    {
+      "id": "RCA_AND_PREVENTION",
+      "effect": "READ_ONLY_UNTIL_SEPARATE_REPAIR_APPROVAL",
+      "proof": "CORRELATED_RADIO_USB_PNP_SETUPAPI_DRIVER_PACKAGE_VENDOR_TASK_AND_PHYSICAL_OUTCOMES",
+      "condition": "Record independent reset, package change, initiator and endpoint fault. If insufficient, say UNKNOWN and retain private evidence; no speculative Lenovo attribution."
+    }
+  ],
+  "decision_cases": [
+    {
+      "when": "WINDOWS_UI_CONNECTED_AND_AUDIO_AUDIBLE",
+      "next": "Keep speaker unchanged, preserve successful outcome and investigate host RCA passively."
+    },
+    {
+      "when": "WINDOWS_UI_CONNECTED_AND_AUDIO_SILENT",
+      "next": "Inspect exact default A2DP render endpoint, stream/meter, transport and private prior attempts; do not repeat failed audible checks as if new."
+    },
+    {
+      "when": "SPEAKER_ASSOCIATION_PRESENT_BUT_TRANSPORT_DISCONNECTED",
+      "next": "Examine exact target connection with association preserved; no discovery or unpair ritual."
+    },
+    {
+      "when": "RADIO_OR_DRIVER_FAULT_CONFIRMED",
+      "next": "Collect PnP parent/INF/timeline first; propose least-disruptive independently approved fix only."
+    },
+    {
+      "when": "AUDIO_COLLECTOR_NOT_ON_VERIFIED_RUNTIME",
+      "next": "Do not execute InspectAudio or silently install draft; record SOURCE_UNAVAILABLE and continue available read-only baseline."
+    }
+  ],
+  "replay_protections": [
+    "NO_REPEAT_ADD_DEVICE_DISCOVERY",
+    "NO_NONEXISTENT_DEFAULT_ADVANCED_DROPDOWN",
+    "NO_REPEAT_SPEAKER_POWER_AND_MODE_TESTS_WITHOUT_CHANGED_PRECONDITION",
+    "NO_UNKNOWN_NEARBY_DEVICE_PAIRING",
+    "NO_FALSE_COMPLETION_FROM_WINDOWS_CONNECTED_UI"
+  ],
+  "scope": {
+    "allow": [
+      "READ_ONLY_SOURCE_INSPECTION",
+      "READ_ONLY_HOST_RECEIPTS",
+      "REVIEWED_SOURCE_PR",
+      "PRIVATE_FINDING_INGEST"
+    ],
+    "deny_without_explicit_approval": [
+      "SPEAKER_DISCONNECT",
+      "SPEAKER_UNPAIR",
+      "RADIO_RESET",
+      "DRIVER_OR_FIRMWARE_INSTALL",
+      "TASK_DISABLE",
+      "SERVICE_START_OR_POLICY_CHANGE",
+      "REBOOT",
+      "NETWORK_POSTURE_MUTATION",
+      "MOUSE_FALLBACK_INTERRUPTION",
+      "KEYBOARD_MODIFICATION"
+    ]
+  },
+  "success": {
+    "speaker": "PHYSICALLY_AUDIBLE",
+    "mouse": "BLUETOOTH_LINK_PLUS_MOVEMENT_AND_CLICKS_AFTER_SPEAKER",
+    "rca": "EVIDENCE_LINKED_CAUSE_OR_EXPLICIT_UNKNOWN",
+    "durability": "RECURRENCE_PREVENTION_SEPARATELY_CERTIFIED"
+  },
+  "receipt_fields": [
+    "exact_repo_sha",
+    "branch_or_sealed_release",
+    "interactive_host_identity_private",
+    "network_admission",
+    "collector_executed",
+    "collector_exit",
+    "private_receipt_path",
+    "observed_device_states",
+    "audio_endpoint_coverage",
+    "audible_witness",
+    "mouse_fallback_preserved",
+    "event_source_coverage",
+    "setupapi_package_change",
+    "lenovo_process_attribution",
+    "approved_intervention",
+    "new_proof",
+    "unresolved_gate"
+  ],
+  "manual_dispatch": "No source commit, PR or issue comment is a dispatched local agent or evidence of Windows execution."
+}
