@@ -35,7 +35,7 @@ def assess(evidence: object) -> dict:
     action = evidence.get("action")
     if evidence.get("schema_version") != VERSION:
         reasons.append("SCHEMA_MISMATCH")
-    if action not in ACTIONS:
+    if not isinstance(action, str) or action not in ACTIONS:
         reasons.append("UNKNOWN_ACTION")
     repo = evidence.get("repository")
     if not isinstance(repo, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", repo):
@@ -108,8 +108,11 @@ def assess(evidence: object) -> dict:
         else:
             if review.get("head_sha") != head:
                 reasons.append("REVIEW_NOT_ON_HEAD")
-            if (not review.get("author") or not review.get("reviewer")
-                    or review.get("reviewer") == review.get("author")
+            author = review.get("author")
+            reviewer = review.get("reviewer")
+            if (not isinstance(author, str) or not isinstance(reviewer, str)
+                    or not author or not reviewer
+                    or author.casefold() == reviewer.casefold()
                     or review.get("independent") is not True):
                 reasons.append("INDEPENDENT_REVIEW_UNPROVED")
         if _get(evidence, "verification", "provider_observed") is not True:
