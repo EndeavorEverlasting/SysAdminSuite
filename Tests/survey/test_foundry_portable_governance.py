@@ -1,0 +1,117 @@
+"""Cross-runtime Foundry governance admission and additive installer regression."""
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from harness.api.foundry_portable_governance import GovernanceError, inspect, stage, admit, POLICY_PATH, MARKER
+
+
+class PortableGovernanceTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        subprocess.run(["git", "init", "-q", "-b", "main", str(self.root)], check=True)
+        subprocess.run(["git", "-C", str(self.root), "-c", "user.email=test@example.invalid", "-c", "user.name=Test",
+                        "commit", "--allow-empty", "-qm", "init"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "checkout", "-q", "-b", "feature/portable"], check=True)
+        (self.root / "AGENTS.md").write_text("# Existing rules\n\nProtect source code.\n")
+
+    def test_origin_independence_for_unknown_cloud_chat_and_os(self):
+        claims = {"task_authorized": True, "owned_branch": True}
+        for runtime in ({"os": "Windows", "harness": "Codex", "environment": "host"},
+                        {"os": "unknown", "harness": "future-harness", "environment": "cloud"},
+                        {"os": "Android", "harness": "ChatGPT", "environment": "chat"},
+                        {"os": "FreeBSD", "harness": "new", "environment": "CI"}):
+            with self.subTest(runtime=runtime):
+                result = admit("COMMIT", runtime, claims)
+                self.assertTrue(result["runtime_eligible"])
+                self.assertEqual(result["status"], "ADMIT_TO_OWNED_BRANCH_WORKFLOW")
+                self.assertFalse(result["provider_permission_proved"])
+
+    def test_restricted_worker_routes_not_host_denial(self):
+        result = admit("MERGE_MAIN", {"os": "Linux", "environment": "ChatGPT cloud"},
+                       {"task_authorized": True, "owned_branch": True,
+                        "restricted_worker": True, "publisher_available": True})
+        self.assertEqual(result["status"], "ROUTE_TO_TRUSTED_PUBLISHER")
+
+    def test_provider_permission_is_never_inferred(self):
+        claims = {"task_authorized": True, "owned_branch": True,
+                  "publisher_available": True, "exact_head_tested": True,
+                  "independent_review": True, "required_checks": True,
+                  "provider_mergeable": True}
+        for action in ("PUSH", "MERGE_MAIN"):
+            result = admit(action, {"cloud": "any"}, claims)
+            self.assertFalse(result["effect_performed"])
+            self.assertFalse(result["provider_permission_proved"])
+            self.assertIn("TRUSTED", result["status"])
+
+    def test_protected_merge_requires_protected_grant(self):
+        proof = {"task_authorized": True, "owned_branch": True, "publisher_available": True,
+                 "exact_head_tested": True, "independent_review": True,
+                 "required_checks": True, "provider_mergeable": True, "protected": True}
+        self.assertEqual(admit("MERGE_MAIN", {"os": "Linux"}, proof)["reason"], "PROTECTED_GRANT_REQUIRED")
+        proof["task_specific_grant"] = True
+        self.assertEqual(admit("MERGE_MAIN", {"os": "Linux"}, proof)["status"],
+                         "VERIFY_WITH_TRUSTED_MERGER")
+
+    def test_bad_merge_claims_fail_closed(self):
+        proof = {"task_authorized": True, "owned_branch": True, "publisher_available": True}
+        self.assertEqual(admit("MERGE_MAIN", {"os": "Windows"}, proof)["status"], "HOLD")
+        self.assertEqual(admit("PUSH", {"os": "Windows"}, {"task_authorized": False})["status"], "HOLD")
+
+    def test_read_only_inspect_and_idempotent_stage(self):
+        before = (self.root / "AGENTS.md").read_bytes()
+        self.assertEqual(inspect(self.root)["status"], "STAGING_REQUIRED")
+        self.assertEqual((self.root / "AGENTS.md").read_bytes(), before)
+        result = stage(self.root, base_branch="main", authorized=True)
+        self.assertEqual(result["status"], "STAGED_LOCAL_ONLY")
+        self.assertEqual(result["changed_paths"], [POLICY_PATH, "AGENTS.md"])
+        self.assertTrue((self.root / "AGENTS.md").read_bytes().startswith(before))
+        self.assertEqual((self.root / "AGENTS.md").read_text().count(MARKER), 2)
+        self.assertTrue((self.root / POLICY_PATH).exists())
+        self.assertEqual(inspect(self.root)["status"], "ALREADY_STAGED")
+        self.assertEqual(stage(self.root, base_branch="main", authorized=True)["status"], "ALREADY_STAGED")
+
+    def test_stage_requires_authority_and_feature_branch(self):
+        with self.assertRaisesRegex(GovernanceError, "AUTHORITY"):
+            stage(self.root, base_branch="main", authorized=False)
+        subprocess.run(["git", "-C", str(self.root), "checkout", "-q", "main"], check=True)
+        with self.assertRaisesRegex(GovernanceError, "NONDEFAULT"):
+            stage(self.root, base_branch="main", authorized=True)
+        self.assertFalse((self.root / POLICY_PATH).exists())
+
+    def test_existing_policy_preserved_without_overwrite(self):
+        path = self.root / POLICY_PATH
+        path.parent.mkdir(parents=True)
+        path.write_text('{"custom":"stronger"}\n')
+        with self.assertRaisesRegex(GovernanceError, "SEMANTIC_RECONCILIATION"):
+            stage(self.root, base_branch="main", authorized=True)
+        self.assertEqual(json.loads(path.read_text()), {"custom": "stronger"})
+
+    def test_symlink_and_foreign_directory_refused(self):
+        foreign = self.root / "sub"
+        foreign.mkdir()
+        with self.assertRaisesRegex(GovernanceError, "EXACT_GIT_ROOT"):
+            inspect(foreign)
+        (self.root / "AGENTS.md").unlink()
+        (self.root / "AGENTS.md").symlink_to(foreign, target_is_directory=True)
+        with self.assertRaisesRegex(GovernanceError, "SYMLINKED"):
+            stage(self.root, base_branch="main", authorized=True)
+
+    def test_existing_marker_collision_does_not_overwrite(self):
+        target = self.root / "AGENTS.md"
+        target.write_text("old\n" + MARKER + "\ncollided\n" + MARKER + "\n")
+        with self.assertRaisesRegex(GovernanceError, "REQUIRES_REVIEW"):
+            stage(self.root, base_branch="main", authorized=True)
+        self.assertEqual(target.read_text(), "old\n" + MARKER + "\ncollided\n" + MARKER + "\n")
+
+    def test_original_empty_agents_can_be_created(self):
+        (self.root / "AGENTS.md").unlink()
+        self.assertEqual(stage(self.root, base_branch="main", authorized=True)["status"], "STAGED_LOCAL_ONLY")
+        self.assertIn("cross-runtime", (self.root / "AGENTS.md").read_text())
+
+
+if __name__ == "__main__":
+    unittest.main()
