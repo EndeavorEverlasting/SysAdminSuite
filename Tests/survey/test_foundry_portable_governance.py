@@ -149,6 +149,13 @@ class PortableGovernanceTests(unittest.TestCase):
             stage(self.root, base_branch="missing", authorized=True)
         self.assertFalse((self.root / POLICY_PATH).exists())
 
+    def test_unborn_current_head_denies_policy_staging(self):
+        subprocess.run(["git", "-C", str(self.root), "symbolic-ref",
+                        "HEAD", "refs/heads/feature/unborn"], check=True)
+        with self.assertRaisesRegex(GovernanceError, "WORKTREE_HEAD_NOT_A_COMMIT"):
+            stage(self.root, base_branch="main", authorized=True)
+        self.assertFalse((self.root / POLICY_PATH).exists())
+
     def test_existing_policy_preserved_without_overwrite(self):
         path = self.root / POLICY_PATH
         path.parent.mkdir(parents=True)
