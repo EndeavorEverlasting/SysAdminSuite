@@ -142,6 +142,16 @@ class PortableGovernanceTests(unittest.TestCase):
         self.assertTrue(p.read_bytes().startswith(original))
         self.assertEqual(inspect(self.root)["status"], "ALREADY_STAGED")
 
+    def test_windows_crlf_policy_and_agent_marker_survive_checkout(self):
+        self.assertEqual(stage(self.root,base_branch="main",authorized=True)["status"],
+                         "STAGED_LOCAL_ONLY")
+        for relative in (POLICY_PATH,"AGENTS.md"):
+            path=self.root / relative
+            path.write_bytes(path.read_bytes().replace(b"\n",b"\r\n"))
+        self.assertEqual(inspect(self.root)["status"],"ALREADY_STAGED")
+        self.assertIn(b"\r\n",(self.root / POLICY_PATH).read_bytes())
+        self.assertIn(b"\r\n",(self.root / "AGENTS.md").read_bytes())
+
     def test_dangling_origin_head_does_not_authorize_governance_write(self):
         subprocess.run(["git", "-C", str(self.root), "symbolic-ref",
                         "refs/remotes/origin/HEAD", "refs/remotes/origin/missing"], check=True)
