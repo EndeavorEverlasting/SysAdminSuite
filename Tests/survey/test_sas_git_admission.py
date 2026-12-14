@@ -161,6 +161,14 @@ class AdmissionTests(unittest.TestCase):
         x["verification"]["review"]["reviewer"] = "AGENT-A"
         self.assertIn("INDEPENDENT_REVIEW_UNPROVED", module.assess(x)["reasons"])
 
+    def test_blank_and_padded_review_identifiers_fail_closed(self):
+        for author, reviewer in ((" ", "\\t"), ("agent-a", " AGENT-A ")):
+            with self.subTest(author=author, reviewer=reviewer):
+                x = fixture()
+                x["verification"]["review"]["author"] = author
+                x["verification"]["review"]["reviewer"] = reviewer
+                self.assertIn("INDEPENDENT_REVIEW_UNPROVED", module.assess(x)["reasons"])
+
     def test_non_string_action_fails_closed(self):
         x = fixture()
         x["action"] = ["merge"]
