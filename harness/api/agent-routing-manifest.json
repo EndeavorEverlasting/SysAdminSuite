@@ -125,7 +125,10 @@
         "Fan Control window missing",
         "fan PWM header mapping",
         "noisy chassis fan diagnosis",
-        "fan RPM sensor discovery"
+        "fan RPM sensor discovery",
+        "Bluetooth connected but no sound",
+        "connected but silent Bluetooth audio",
+        "SineAudio silent while Connected audio"
       ],
       "priority": 40,
       "composition_mode": "primary",
@@ -156,6 +159,8 @@
         "never change service startup policy, UAC or pairing keys to force discovery",
         "preserve other Bluetooth devices and screenshot preferences",
         "do not deploy a release without source provenance and hash checks",
+        "ALREADY_CONNECTED is not audible proof; connected-but-silent speakers use RecoverSilentAudio not restore-only",
+        "operator silence means not-heard; HOST_RENDERING_ACOUSTIC_SILENT requires physical speaker cycle then AcknowledgePhysicalCycle",
         "SysAdminSuite owns fan diagnostics; shopping repositories own product selection, cart, prices and checkout; split mixed requests"
       ],
       "owner": "Harness Spine",

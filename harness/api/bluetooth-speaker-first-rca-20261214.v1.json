@@ -17,7 +17,7 @@
       {
         "target": "SineAudio DS6345",
         "windows_ui": "Connected audio",
-        "audible_playback": "UNKNOWN",
+        "audible_playback": "OPERATOR_HEARD",
         "priority": 1
       },
       {
@@ -48,13 +48,34 @@
       "command": "Recover-BluetoothPeripheral.cmd -Action InspectAudio",
       "source_pr": 595,
       "source_sha_at_handoff": "9ba3291e4ce214505f9236e4fc4f52efd70a9b92",
-      "source_state_at_handoff": "DRAFT_UNMERGED",
+      "source_state_at_handoff": "PRESENT_ON_STRANGLER_BRANCH",
       "precondition": "Verify current checked-out or sealed runtime actually implements InspectAudio before launch; do not assume the draft PR was merged or installed."
     },
     "dock_usb_ancestry_pr": {
       "pr": 602,
       "source_sha_at_handoff": "f296d29237998a01245e1a9a4fc4c83b50156a42",
       "source_state_at_handoff": "OPEN_UNMERGED"
+    },
+    "silent_audio_strangler": {
+      "branch": "feat/580-silent-audio-strangler-20261214",
+      "recover_entrypoint": "Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio",
+      "physical_cycle_ack_entrypoint": "Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio -AcknowledgePhysicalCycle",
+      "audible_witness_entrypoint": "Recover-BluetoothPeripheral.cmd -Action AcknowledgeAudibleWitness",
+      "operator_silence_means": "NOT_HEARD",
+      "physical_gate": "PHYSICAL_SPEAKER_POWER_OR_MODE_CYCLE",
+      "bypass_already_connected_restore": true,
+      "radio_reset_default": false,
+      "unpair_default": false,
+      "eleventh_gear": {
+        "status": "CANDIDATE",
+        "skill_blob_sha1": "7144de97f841ec624f9c1af1bd54e8adc9c913ba",
+        "candidate_checkout_head": "cb71cd82f2d84a56405e1942c006ccc9fb9f235e",
+        "earlier_declared_pin": "a909dd611604a3e17850abc1869cde76b864ab7c",
+        "stage11_trust": "NOT_CLAIMED",
+        "mechanism": "DETERMINISTIC_CODE",
+        "maturity": "CODED_TESTED_AWAITING_HOST_AUDIBLE_ACCEPTANCE",
+        "note": "MoonWake speaker-first-output.v1 is a distinct Numark desk-default contract; do not conflate with SAS connected-but-silent SineAudio recovery."
+      }
     }
   },
   "prior_evidence": [
@@ -106,6 +127,18 @@
       "proof": "EXACT_A2DP_RENDER_ROLE_ENDPOINT_METER_OR_COVERAGE_GAP"
     },
     {
+      "id": "SPEAKER_SILENT_AUDIO_STRANGLER",
+      "effect": "ASSOCIATION_PRESERVING_HOST_LADDER",
+      "command": "Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio",
+      "condition": "When Windows Connected/A2DP selected but operator reports silence; do not stop at ALREADY_CONNECTED restore. Fail closed on recent PHYSICAL_SPEAKER gate until AcknowledgePhysicalCycle.",
+      "proof": "HOST_LADDER_RECEIPT_OR_PHYSICAL_GATE",
+      "forbidden": [
+        "RADIO_RESET",
+        "UNPAIR",
+        "MOUSE_FALLBACK_INTERRUPTION"
+      ]
+    },
+    {
       "id": "SPEAKER_EXPERIMENT",
       "effect": "REQUIRES_EXACT_OPERATOR_APPROVAL",
       "condition": "Only after captured baseline and replay-admission check; choose single smallest falsifiable effect. Prior Dec 13 KS connection request restored sound but does not prove it is safe or effective on this recurrence.",
@@ -123,6 +156,13 @@
         "SERVICE_POLICY_CHANGE",
         "REBOOT"
       ]
+    },
+    {
+      "id": "SPEAKER_AUDIBLE_WITNESS_RECEIPT",
+      "effect": "OPERATOR_ATTESTATION_ONLY",
+      "command": "Recover-BluetoothPeripheral.cmd -Action AcknowledgeAudibleWitness",
+      "condition": "Only after the operator independently hears playback (YouTube or equivalent).",
+      "proof": "AUDIO_HEARD_PRIVATE_RECEIPT"
     },
     {
       "id": "SPEAKER_ACCEPTANCE",
@@ -163,6 +203,10 @@
     {
       "when": "AUDIO_COLLECTOR_NOT_ON_VERIFIED_RUNTIME",
       "next": "Do not execute InspectAudio or silently install draft; record SOURCE_UNAVAILABLE and continue available read-only baseline."
+    },
+    {
+      "when": "HOST_RENDERING_ACOUSTIC_SILENT",
+      "next": "Physical speaker power or mode cycle; then RecoverSilentAudio -AcknowledgePhysicalCycle; do not re-burn host ladder."
     }
   ],
   "replay_protections": [
@@ -196,7 +240,9 @@
     "speaker": "PHYSICALLY_AUDIBLE",
     "mouse": "BLUETOOTH_LINK_PLUS_MOVEMENT_AND_CLICKS_AFTER_SPEAKER",
     "rca": "EVIDENCE_LINKED_CAUSE_OR_EXPLICIT_UNKNOWN",
-    "durability": "RECURRENCE_PREVENTION_SEPARATELY_CERTIFIED"
+    "durability": "RECURRENCE_PREVENTION_SEPARATELY_CERTIFIED",
+    "speaker_acceptance_at": "2026-12-14T15:17:00-05:00",
+    "speaker_acceptance": "AUDIO_HEARD_OPERATOR_WITNESS"
   },
   "receipt_fields": [
     "exact_repo_sha",
