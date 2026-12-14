@@ -165,6 +165,11 @@ def _observed_default_branch(root: Path) -> str:
         capture_output=True, text=True, check=False, timeout=15)
     if resolved.returncode or not resolved.stdout.strip():
         raise GovernanceError("DEFAULT_BRANCH_REF_NOT_RESOLVED")
+    actual = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--quiet", "HEAD^{commit}"],
+        capture_output=True, text=True, check=False, timeout=15)
+    if actual.returncode or not actual.stdout.strip():
+        raise GovernanceError("WORKTREE_HEAD_NOT_A_COMMIT")
     return ref[len("origin/"):]
 
 
