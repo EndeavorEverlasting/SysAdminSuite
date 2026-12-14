@@ -18,26 +18,28 @@ function Resolve-SasDockIncidentWindow {
 }
 
 function Select-SasDockIncidentEvents {
-    param([object[]]$Records, [hashtable]$Window, [string]$ProviderPattern)
+    param([object[]]$Records, [hashtable]$Window, [string]$ProviderPattern, [string]$MessagePattern)
 
     foreach ($record in $Records) {
         if ($null -eq $record.TimeCreated) { continue }
         $utc = $record.TimeCreated.ToUniversalTime()
         if ($utc -lt $Window.Start -or $utc -ge $Window.End) { continue }
         if ($ProviderPattern -and $record.ProviderName -notmatch $ProviderPattern) { continue }
+        $message = try { $record.Message } catch { $null }
+        if ($MessagePattern -and ([string]$message -notmatch $MessagePattern)) { continue }
         [pscustomobject]@{
             TimeUtc = $utc.ToString('o')
             Channel = $record.LogName
             Provider = $record.ProviderName
             EventId = $record.Id
             RecordId = $record.RecordId
-            Message = try { $record.Message } catch { $null }
+            Message = $message
         }
     }
 }
 
 function Get-SasDockEventEvidence {
-    param([string]$Channel, [hashtable]$Window, [string]$ProviderPattern)
+    param([string]$Channel, [hashtable]$Window, [string]$ProviderPattern, [string]$MessagePattern)
 
     $source = [ordered]@{
         Channel = $Channel; Status = 'READ'; Detail = $null; Events = @()
@@ -68,7 +70,7 @@ function Get-SasDockEventEvidence {
         }
         $queryErrors = @()
         $records = @(Get-WinEvent -FilterHashtable $filter -MaxEvents 4097 -ErrorAction SilentlyContinue -ErrorVariable queryErrors)
-        $source.Events = @(Select-SasDockIncidentEvents -Records ($records | Select-Object -First 4096) -Window $Window -ProviderPattern $ProviderPattern)
+        $source.Events = @(Select-SasDockIncidentEvents -Records ($records | Select-Object -First 4096) -Window $Window -ProviderPattern $ProviderPattern -MessagePattern $MessagePattern)
         $failures = @($queryErrors | Where-Object FullyQualifiedErrorId -notlike 'NoMatchingEventsFound,*')
         if ($failures.Count) {
             $source.Status = if ($records.Count) { 'QUERY_PARTIAL' } else { 'QUERY_FAILED' }
