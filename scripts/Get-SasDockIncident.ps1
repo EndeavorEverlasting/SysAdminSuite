@@ -97,6 +97,9 @@ try {
     $eventLogs = @(
         Get-SasDockEventEvidence -Channel System -Window $window -ProviderPattern $systemProviders
         Get-SasDockEventEvidence -Channel Application -Window $window -ProviderPattern 'Lenovo|DisplayLink|MsiInstaller'
+        # Task Scheduler identifies updater task executions when the optional channel is retained/enabled.
+        # Filter by task message, not the generic TaskScheduler provider name.
+        Get-SasDockEventEvidence -Channel 'Microsoft-Windows-TaskScheduler/Operational' -Window $window -MessagePattern 'Lenovo|Vantage|System.?Update|Dock'
         foreach ($channel in @(
             'Microsoft-Windows-Kernel-PnP/Configuration',
             'Microsoft-Windows-DriverFrameworks-UserMode/Operational',
