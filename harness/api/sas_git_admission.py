@@ -119,8 +119,8 @@ def assess(evidence: object) -> dict:
             author = review.get("author")
             reviewer = review.get("reviewer")
             if (not isinstance(author, str) or not isinstance(reviewer, str)
-                    or not author or not reviewer
-                    or author.casefold() == reviewer.casefold()
+                    or not author.strip() or not reviewer.strip()
+                    or author.strip().casefold() == reviewer.strip().casefold()
                     or review.get("independent") is not True):
                 reasons.append("INDEPENDENT_REVIEW_UNPROVED")
         if _get(evidence, "verification", "provider_observed") is not True:
