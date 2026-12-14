@@ -63,6 +63,7 @@ try {
                 Status = $_.Status
                 Problem = [string]$_.Problem
                 Parent = $parents[$_.InstanceId]
+                ParentReadState = if ($parents.ContainsKey($_.InstanceId)) { 'READ' } else { 'UNAVAILABLE' }
                 LocationPaths = @($locations[$_.InstanceId] | Where-Object { $null -ne $_ })
             }
         }
@@ -90,6 +91,7 @@ try {
                 Status = $_.Status
                 Problem = [string]$_.Problem
                 Parent = $candidateParents[$_.InstanceId]
+                ParentReadState = if ($candidateParents.ContainsKey($_.InstanceId)) { 'READ' } else { 'UNAVAILABLE' }
                 LocationPaths = @($candidateLocations[$_.InstanceId] | Where-Object { $null -ne $_ })
             }
         }
