@@ -124,6 +124,24 @@ class PortableGovernanceTests(unittest.TestCase):
         with self.assertRaisesRegex(GovernanceError, "PREEXISTING_GOVERNANCE_CONFLICT"):
             inspect(self.root)
 
+    def test_foundry_must_not_be_installed_is_owner_optout(self):
+        p = self.root / "AGENTS.md"
+        original = "Foundry must not be installed.\n"
+        p.write_text(original)
+        with self.assertRaisesRegex(GovernanceError, "PREEXISTING_GOVERNANCE_CONFLICT"):
+            stage(self.root, base_branch="main", authorized=True)
+        self.assertEqual(p.read_text(), original)
+        self.assertFalse((self.root / POLICY_PATH).exists())
+
+    def test_crlf_agents_prefix_is_byte_preserved_on_stage(self):
+        p = self.root / "AGENTS.md"
+        original = b"# Existing rules\r\n\r\nProtect source code.\r\n"
+        p.write_bytes(original)
+        result = stage(self.root, base_branch="main", authorized=True)
+        self.assertEqual(result["status"], "STAGED_LOCAL_ONLY")
+        self.assertTrue(p.read_bytes().startswith(original))
+        self.assertEqual(inspect(self.root)["status"], "ALREADY_STAGED")
+
     def test_existing_policy_preserved_without_overwrite(self):
         path = self.root / POLICY_PATH
         path.parent.mkdir(parents=True)
