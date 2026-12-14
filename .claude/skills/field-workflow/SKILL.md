@@ -7,7 +7,7 @@ Use this skill for technician commands, launchers, menus, QR command capsules, o
 
 ## Dock display, LED and peripheral incident
 
-For a docking station LED extinguishing during use, monitor flicker or resequencing, or Bluetooth loss following a dock interruption, use [Dock Incident Capture](../../../docs/field/DOCK-INCIDENT-CAPTURE.md). Capture via `Capture-DockIncident.cmd` before any display cache reset, service repair, dock reconnection or firmware decision. Record physical observations separately. If Bluetooth is functionally affected, continue through the existing Bluetooth lane below.
+For a docking station LED extinguishing during use, monitor flicker or resequencing, Bluetooth loss following a dock interruption, or Windows reporting **USB device not recognized**, **Unknown USB Device**, or an apparent Lenovo/Windows driver reset, use [Dock Incident Capture](../../../docs/field/DOCK-INCIDENT-CAPTURE.md). Capture via `Capture-DockIncident.cmd` before any display cache reset, service repair, dock reconnection or firmware decision. Record physical observations separately. Correlate the exact reported time with PnP, SetupAPI, Windows Update and available Lenovo-source evidence. A USB reconnect, a driver binding change and a Lenovo update are distinct hypotheses; never disable scheduled updates or reset a working mouse based on timing alone. If Bluetooth is functionally affected, continue through the existing Bluetooth lane below.
 
 ## Bluetooth discovery, pairing and service incident — first-class field lane
 

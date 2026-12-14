@@ -135,8 +135,17 @@ def test_dock_incident_routes_to_read_only_field_capture() -> None:
     field = next(item for item in triggers if item["target"] == "field-workflow")
     assert "Lenovo docking station firmware interworking" in field["deterministic_task_signals"]
     assert "docking station LED went from white to off" in field["deterministic_task_signals"]
+    for signal in ("USB device not recognized", "Unknown USB Device", "USB device failed to enumerate",
+                   "Windows driver reset with USB notification", "Lenovo driver reset notification"):
+        assert signal in field["deterministic_task_signals"], f"missing nondisruptive USB incident route: {signal}"
+    assert any("distinguish re-enumeration from driver installation" in g for g in field["guardrails"])
+    assert any("preserve working Bluetooth and input" in g for g in field["guardrails"])
     skill = read(ROOT / ".claude/skills/field-workflow/SKILL.md")
     assert "docs/field/DOCK-INCIDENT-CAPTURE.md" in skill
+    assert "USB device not recognized" in skill
+    field_guide = read(ROOT / "docs/field/DOCK-INCIDENT-CAPTURE.md")
+    assert "A Lenovo-branded notification is not proof" in field_guide
+    assert "separately approved remediation" in field_guide
     launcher = read(ROOT / "Capture-DockIncident.cmd")
     assert "Open-SasDockIncident.ps1" in launcher
     gate = read(ROOT / "scripts/Open-SasDockIncident.ps1")
