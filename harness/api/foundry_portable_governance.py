@@ -321,6 +321,8 @@ def stage_provider(repository: str, branch: str, *, authorized: bool,
         written.append(path)
     final = inspect_provider(repository, branch, read_branch=read_branch,
                              read_file=read_file)
+    if final["default_branch"] == branch:
+        raise GovernanceError("PROVIDER_BRANCH_BECAME_DEFAULT_RECONCILE_PARTIAL_STAGE")
     if final["status"] != "ALREADY_STAGED":
         raise GovernanceError("PROVIDER_STAGING_INCOMPLETE_RECONCILE")
     return {**final, "status": "PROVIDER_STAGED_SOURCE_READBACK",
