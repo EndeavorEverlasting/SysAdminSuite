@@ -81,6 +81,52 @@ $after.Devices.Status = 'QUERY_FAILED'
 $diff = @(Compare-SasDockSnapshot -Before $before -After $after)
 Assert-Dock ($diff[0].Status -eq 'NOT_COMPARABLE' -and $diff[0].Changes.Count -eq 0) 'Failed snapshot cannot imply disappearance'
 
+
+# Floor-to-finish Windows source contract: no causal attribution from co-timed events alone.
+$eventAt = '2026-01-15T18:01:00Z'
+$fixture = [pscustomobject]@{
+    Schema = 'sas-dock-incident/v1'
+    EventWindow = @{ StartUtc = '2026-01-15T18:00:00Z'; EndUtcExclusive = '2026-01-15T18:03:00Z' }
+    EventSources = @(
+        [pscustomobject]@{ Channel = 'System'; Status = 'READ'; OldestRetainedUtc = '2026-01-14T18:00:00Z' },
+        [pscustomobject]@{ Channel = 'Microsoft-Windows-TaskScheduler/Operational'; Status = 'READ'; OldestRetainedUtc = '2026-01-14T18:00:00Z' }
+    )
+    Timeline = @(
+        [pscustomobject]@{ TimeUtc = $eventAt; Channel = 'System'; Provider = 'Microsoft-Windows-USB-USBHUB3'; EventId = 43; RecordId = 8; Message = 'USB device not recognized, descriptor request failed' },
+        [pscustomobject]@{ TimeUtc = $eventAt; Channel = 'Microsoft-Windows-TaskScheduler/Operational'; Provider = 'Microsoft-Windows-TaskScheduler'; EventId = 201; RecordId = 9; Message = 'Lenovo Vantage task completed' },
+        [pscustomobject]@{ TimeUtc = $eventAt; Channel = 'Microsoft-Windows-WindowsUpdateClient/Operational'; Provider = 'Microsoft-Windows-WindowsUpdateClient'; EventId = 19; RecordId = 10; Message = 'Install successful' },
+        [pscustomobject]@{ TimeUtc = $eventAt; Channel = 'Microsoft-Windows-TaskScheduler/Operational'; Provider = 'Microsoft-Windows-TaskScheduler'; EventId = 201; RecordId = 11; Message = 'Backup task completed' }
+    )
+    SetupApi = [pscustomobject]@{ Status = 'READ'; Sections = @([pscustomobject]@{
+        TimeUtc = $eventAt; Header = 'Device Install (Hardware initiated) - USB\TEST'; ExitStatus = 'SUCCESS'
+    }) }
+}
+$assessment = Get-SasDockUsbDriverAssessment -Receipt $fixture
+Assert-Dock ($assessment.Schema -eq 'sas-dock-usb-driver-assessment/v1' -and
+    $assessment.SignalKinds.Count -eq 4 -and $assessment.Signals.Count -eq 4) 'Correlate independent USB, Lenovo task, Windows Update, and SetupAPI signals'
+Assert-Dock ($assessment.CausalAttribution -eq 'UNRESOLVED' -and
+    $assessment.DriverPackageChanged -eq 'NOT_ESTABLISHED' -and
+    $assessment.LenovoInitiator -eq 'NOT_ESTABLISHED' -and
+    -not $assessment.MutationAuthorized) 'Multiple same-minute signals never grant attribution or driver mutation'
+Assert-Dock ($assessment.Signals.RecordId -notcontains 11 -and
+    $assessment.PhysicalBluetoothAcceptance -eq 'NOT_OBSERVED_BY_COLLECTOR') 'Unrelated task excluded, device acceptance never inferred'
+$fixture.EventSources[0].Status = 'DISABLED'
+$partialAssessment = Get-SasDockUsbDriverAssessment -Receipt $fixture
+Assert-Dock ($partialAssessment.Coverage -eq 'PARTIAL' -and $partialAssessment.CausalAttribution -eq 'UNRESOLVED') 'Disabled channels remain partial evidence without false cause'
+$fixture.EventSources[0].Status = 'READ'
+$fixture.EventSources[0].OldestRetainedUtc = '2026-01-15T18:01:00Z'
+Assert-Dock ((Get-SasDockUsbDriverAssessment -Receipt $fixture).Coverage -eq 'PARTIAL') 'Rolled-over log leaves unobserved start interval'
+$fixture.EventSources[0].OldestRetainedUtc = '2026-01-14T18:00:00Z'
+$fixture.Timeline = @()
+$fixture.SetupApi.Sections = @()
+$emptyAssessment = Get-SasDockUsbDriverAssessment -Receipt $fixture
+Assert-Dock ($emptyAssessment.Signals.Count -eq 0 -and $emptyAssessment.CausalAttribution -eq 'UNRESOLVED' -and
+    $emptyAssessment.NextReadOnlyGate -match 'no matching record is not proof') 'Empty evidence does not imply incident absent'
+$badReceiptRejected = $false
+try { $null = Get-SasDockUsbDriverAssessment -Receipt @{ Schema = 'unrelated/v1' } }
+catch { $badReceiptRejected = $true }
+Assert-Dock $badReceiptRejected 'Unrelated receipt schema is rejected rather than attributed'
+
 $temp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
 try {
     $null = New-Item -Path $temp -ItemType Directory
