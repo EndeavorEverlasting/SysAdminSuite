@@ -96,7 +96,7 @@ def inspect(target_root: Path) -> dict:
     expected = json.dumps(POLICY, indent=2, sort_keys=True) + "\n"
     if policy.exists() and (not policy.is_file() or policy.read_text(encoding="utf-8") != expected):
         raise GovernanceError("EXISTING_POLICY_REQUIRES_SEMANTIC_RECONCILIATION")
-    prior = agents.read_text(encoding="utf-8") if agents.exists() else ""
+    prior = agents.read_bytes().decode("utf-8") if agents.exists() else ""
     if agents.exists() and not agents.is_file():
         raise GovernanceError("AGENTS_NOT_A_FILE")
     # Exclude only our exact generated section; later owner opt-outs still win.
@@ -105,6 +105,7 @@ def inspect(target_root: Path) -> dict:
     conflicts = (
             re.search(r"(?i)\bfoundry\b[^\n]{0,120}\b(?:opt[ -]?out|opted[ -]?out|disabled|do not install|forbid|prohibit)\b", owner_instructions)
             or re.search(r"(?i)\b(?:do not|never)\s+(?:install|enable|run|invoke)\s+(?:the\s+)?foundry\b", owner_instructions)
+            or re.search(r"(?i)\bfoundry\b[^\n]{0,120}\b(?:must|shall|should|may|can)\s+(?:not|never)\s+be\s+(?:installed|enabled|invoked)\b", owner_instructions)
             or re.search(r"(?i)\b(?:do not|never)\s+route\b[^\n]{0,80}\b(?:external|trusted)\s+publisher\b", owner_instructions)
     )
     if conflicts:
@@ -172,7 +173,7 @@ def stage(target_root: Path, *, base_branch: str, authorized: bool) -> dict:
         raise GovernanceError("OWNED_NONDEFAULT_BRANCH_REQUIRED")
     policy = _safe_file(root, POLICY_PATH)
     agents = _safe_file(root, "AGENTS.md")
-    previous = agents.read_text(encoding="utf-8") if agents.exists() else ""
+    previous = agents.read_bytes().decode("utf-8") if agents.exists() else ""
     if not before["policy_present"]:
         _write_once(policy, json.dumps(POLICY, indent=2, sort_keys=True) + "\n")
     if not before["agents_section_present"]:
