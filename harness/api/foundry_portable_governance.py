@@ -99,15 +99,16 @@ def inspect(target_root: Path) -> dict:
     prior = agents.read_text(encoding="utf-8") if agents.exists() else ""
     if agents.exists() and not agents.is_file():
         raise GovernanceError("AGENTS_NOT_A_FILE")
-    if MARKER not in prior:
-        import re
-        conflicts = (
-            re.search(r"(?i)\bfoundry\b[^\n]{0,120}\b(?:opt[ -]?out|opted[ -]?out|disabled|do not install|forbid|prohibit)\b", prior)
-            or re.search(r"(?i)\b(?:do not|never)\s+(?:install|enable|run|invoke)\s+(?:the\s+)?foundry\b", prior)
-            or re.search(r"(?i)\b(?:do not|never)\s+route\b[^\n]{0,80}\b(?:external|trusted)\s+publisher\b", prior)
-        )
-        if conflicts:
-            raise GovernanceError("PREEXISTING_GOVERNANCE_CONFLICT_REQUIRES_OWNER_REVIEW")
+    # Exclude only our exact generated section; later owner opt-outs still win.
+    owner_instructions = prior.replace(SECTION, "", 1) if SECTION.strip() in prior else prior
+    import re
+    conflicts = (
+            re.search(r"(?i)\bfoundry\b[^\n]{0,120}\b(?:opt[ -]?out|opted[ -]?out|disabled|do not install|forbid|prohibit)\b", owner_instructions)
+            or re.search(r"(?i)\b(?:do not|never)\s+(?:install|enable|run|invoke)\s+(?:the\s+)?foundry\b", owner_instructions)
+            or re.search(r"(?i)\b(?:do not|never)\s+route\b[^\n]{0,80}\b(?:external|trusted)\s+publisher\b", owner_instructions)
+    )
+    if conflicts:
+        raise GovernanceError("PREEXISTING_GOVERNANCE_CONFLICT_REQUIRES_OWNER_REVIEW")
     if MARKER in prior and prior.count(MARKER) != 2:
         raise GovernanceError("EXISTING_PORTABLE_SECTION_AMBIGUOUS")
     if MARKER in prior and SECTION.strip() not in prior:
