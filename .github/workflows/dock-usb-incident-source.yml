@@ -1,0 +1,45 @@
+name: Windows dock USB incident source certification
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/SasDockIncident.psm1'
+      - 'scripts/Get-SasDockIncident.ps1'
+      - 'Tests/survey/Test-SasDockIncident.ps1'
+      - 'Capture-DockIncident.cmd'
+      - 'scripts/Open-SasDockIncident.ps1'
+      - 'docs/handoff/dock-incident-windows-live-certification.md'
+      - '.github/workflows/dock-usb-incident-source.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/SasDockIncident.psm1'
+      - 'scripts/Get-SasDockIncident.ps1'
+      - 'Tests/survey/Test-SasDockIncident.ps1'
+      - '.github/workflows/dock-usb-incident-source.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  certify-powershell-5-1:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Parse native Windows PowerShell 5.1 source
+        shell: powershell
+        run: |
+          $files = @('scripts/SasDockIncident.psm1', 'scripts/Get-SasDockIncident.ps1', 'scripts/Open-SasDockIncident.ps1', 'Tests/survey/Test-SasDockIncident.ps1')
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path $file).Path, [ref]$tokens, [ref]$errors) | Out-Null
+            if (@($errors).Count) { $errors | Out-String | Write-Error; exit 1 }
+          }
+      - name: Run synthetic dock capture, driver reset, and non-mutation fixtures
+        shell: powershell
+        run: |
+          & powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File .\Tests\survey\Test-SasDockIncident.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
