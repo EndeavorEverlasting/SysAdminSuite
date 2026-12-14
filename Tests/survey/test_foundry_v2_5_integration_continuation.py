@@ -20,7 +20,8 @@ def record():
                       "provider_identity_authenticated": True,
                       "allowed_action": "MERGE_MAIN", "scope_approved": True,
                       "risk": "ROUTINE", "standing_grant": True,
-                      "review_fallback_qualified": True},
+                      "review_fallback_qualified": True,
+                      "trusted_main_policy_verified": True},
         "checks": {"required_provider_checks": True, "main_readback": False},
     }
 
@@ -32,7 +33,7 @@ class FoundryIntegrationAdmissionV25Tests(unittest.TestCase):
         self.assertEqual(result["review_disposition"], "REVIEW_DEFERRED_NOT_APPROVED")
 
     def test_no_untrusted_deferred_review_assertion(self):
-        for key in ("review_fallback_qualified", "standing_grant"):
+        for key in ("review_fallback_qualified", "trusted_main_policy_verified", "standing_grant"):
             item = record()
             del item["authority"][key]
             with self.subTest(key=key):
