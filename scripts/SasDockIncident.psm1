@@ -312,7 +312,7 @@ function Get-SasDockUsbTopologyTrace {
             $next = $key
             $state = 'PARENT_NOT_IN_SNAPSHOT'
             for ($level = 0; $level -lt 16; $level++) {
-                if (-not $next) { $state = 'ROOT_REACHED'; break }
+                if (-not $next) { $state = 'PARENT_PROPERTY_UNAVAILABLE'; break }
                 if ($visited.ContainsKey($next)) { $state = 'CYCLE_DETECTED'; break }
                 if (-not $byId.ContainsKey($next)) { break }
                 $visited[$next] = $true
@@ -322,10 +322,15 @@ function Get-SasDockUsbTopologyTrace {
                     Key = $next
                     Name = [string]$node.Name
                     Parent = $parentId
+                    ParentReadState = [string]$node.ParentReadState
                     LocationPaths = @($node.LocationPaths | Where-Object { $null -ne $_ })
                     Status = [string]$node.Status
                 }
                 $next = $parentId
+                if (-not $parentId) {
+                    $state = if ([string]$node.ParentReadState -eq 'READ') { 'ROOT_REACHED' } else { 'PARENT_PROPERTY_UNAVAILABLE' }
+                    break
+                }
                 if ($level -eq 15) { $state = 'DEPTH_LIMIT' }
             }
             $siblingKeys = @(
