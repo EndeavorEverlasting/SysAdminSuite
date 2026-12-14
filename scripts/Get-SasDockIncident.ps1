@@ -48,9 +48,12 @@ try {
             $_.Class -match $deviceClass -or $_.FriendlyName -match $dockName -or $_.InstanceId -like 'USB\VID_17E9*'
         })
         $parents = @{}
+        $locations = @{}
         if ($present.Count) {
             Get-PnpDeviceProperty -InstanceId @($present.InstanceId) -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue |
                 ForEach-Object { $parents[$_.InstanceId] = $_.Data }
+            Get-PnpDeviceProperty -InstanceId @($present.InstanceId) -KeyName 'DEVPKEY_Device_LocationPaths' -ErrorAction SilentlyContinue |
+                ForEach-Object { $locations[$_.InstanceId] = @($_.Data) }
         }
         $present | Sort-Object InstanceId | ForEach-Object {
             [pscustomobject][ordered]@{
@@ -60,9 +63,38 @@ try {
                 Status = $_.Status
                 Problem = [string]$_.Problem
                 Parent = $parents[$_.InstanceId]
+                LocationPaths = @($locations[$_.InstanceId] | Where-Object { $null -ne $_ })
             }
         }
     }
+    # A descriptor-failure device may be non-present: retain its PnP node as
+    # private snapshot evidence, distinct from the present-only healthy inventory.
+    $faultCandidates = Get-SasDockSnapshotSection {
+        $suspects = @(Get-PnpDevice -ErrorAction Stop | Where-Object {
+            $_.InstanceId -match '(?i)^USB\\VID_0000&PID_0002' -or
+            $_.FriendlyName -match '(?i)Device Descriptor Request Failed'
+        })
+        $candidateParents = @{}
+        $candidateLocations = @{}
+        if ($suspects.Count) {
+            Get-PnpDeviceProperty -InstanceId @($suspects.InstanceId) -KeyName 'DEVPKEY_Device_Parent' -ErrorAction SilentlyContinue |
+                ForEach-Object { $candidateParents[$_.InstanceId] = $_.Data }
+            Get-PnpDeviceProperty -InstanceId @($suspects.InstanceId) -KeyName 'DEVPKEY_Device_LocationPaths' -ErrorAction SilentlyContinue |
+                ForEach-Object { $candidateLocations[$_.InstanceId] = @($_.Data) }
+        }
+        $suspects | Sort-Object InstanceId | ForEach-Object {
+            [pscustomobject][ordered]@{
+                Key = $_.InstanceId
+                Class = $_.Class
+                Name = $_.FriendlyName
+                Status = $_.Status
+                Problem = [string]$_.Problem
+                Parent = $candidateParents[$_.InstanceId]
+                LocationPaths = @($candidateLocations[$_.InstanceId] | Where-Object { $null -ne $_ })
+            }
+        }
+    }
+    $usbTopology = Get-SasDockUsbTopologyTrace -Devices @(@($devices.Items) + @($faultCandidates.Items))
     $deviceIds = @{}
     foreach ($item in $devices.Items) { $deviceIds[$item.Key] = $true }
     $drivers = if ($devices.Status -eq 'READ') {
@@ -88,6 +120,7 @@ try {
         EndedUtc = [datetime]::UtcNow.ToString('o')
         Windows = $hostInfo
         Devices = $devices
+        UsbFaultCandidates = $faultCandidates
         Drivers = $drivers
         Services = $services
         NetworkAdapters = $networkAdapters
@@ -119,6 +152,7 @@ try {
         EventWindow = [ordered]@{ StartUtc = $window.Start.ToString('o'); EndUtcExclusive = $window.End.ToString('o') }
         OperatorReport = [ordered]@{ Observation = $Observation; DockType = $DockType; DockFirmwareVersion = $DockFirmwareVersion }
         Snapshot = $snapshot
+        UsbTopology = $usbTopology
         EventSources = @($eventLogs | Select-Object Channel, Status, Detail, Enabled, RetainedRecordCount, OldestRetainedUtc, @{N='Matches'; E={@($_.Events).Count}})
         Timeline = @($eventLogs | ForEach-Object Events | Sort-Object TimeUtc, Channel, RecordId)
         SetupApi = $setup
@@ -129,7 +163,7 @@ try {
     $incomplete = $eventLogs[0].Status -ne 'READ' -or
         @($eventLogs | Where-Object Status -in @('QUERY_FAILED', 'QUERY_PARTIAL', 'TRUNCATED')).Count -gt 0 -or
         $setup.Status -ne 'READ' -or
-        @($hostInfo, $devices, $drivers, $services, $networkAdapters | Where-Object Status -ne 'READ').Count -gt 0
+        @($hostInfo, $devices, $faultCandidates, $drivers, $services, $networkAdapters | Where-Object Status -ne 'READ').Count -gt 0
     $receipt['Status'] = if ($incomplete) { 'CAPTURE_PARTIAL' } else { 'CAPTURED' }
     $receiptPath = Write-SasDockIncidentReceipt -Root $evidenceRoot -Receipt $receipt
     Write-Output "$($receipt.Status): $receiptPath"
