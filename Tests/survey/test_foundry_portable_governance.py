@@ -197,6 +197,8 @@ class ProviderOnlyHarnessTests(unittest.TestCase):
         self.head="a"*40
         self.default="main"
         self.files={"AGENTS.md": "# Existing owner instructions\n"}
+        self.snapshots={}
+        self.read_refs=[]
         self.puts=[]
         self.counter=1
 
@@ -204,10 +206,12 @@ class ProviderOnlyHarnessTests(unittest.TestCase):
         assert (repo,branch)==(self.repo,self.branch)
         return {"repository":repo,"default_branch":self.default,"head_sha":self.head}
 
-    def read(self,repo,branch,path):
+    def read(self,repo,ref,path):
         import hashlib
-        assert (repo,branch)==(self.repo,self.branch)
-        content=self.files.get(path)
+        assert repo==self.repo
+        assert ref==self.head or ref in self.snapshots
+        self.read_refs.append((ref,path))
+        content=(self.files if ref==self.head else self.snapshots[ref]).get(path)
         if content is None: return None
         raw=content.encode('utf-8')
         oid=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\x00'+raw).hexdigest()
@@ -216,8 +220,9 @@ class ProviderOnlyHarnessTests(unittest.TestCase):
     def write(self,repo,branch,path,file_sha,expected_head,content):
         assert (repo,branch)==(self.repo,self.branch)
         assert expected_head==self.head
-        current=self.read(repo,branch,path)
+        current=self.read(repo,self.head,path)
         assert file_sha==(current['sha'] if current else None)
+        self.snapshots[self.head]=dict(self.files)
         self.files[path]=content
         self.puts.append(path)
         self.head=f'{self.counter:040x}'
@@ -269,6 +274,49 @@ class ProviderOnlyHarnessTests(unittest.TestCase):
             inspect_provider(self.repo,self.branch,read_branch=self.meta,read_file=bad_read)
         self.assertEqual(self.puts,[])
 
+    def test_provider_snapshot_is_commit_pinned_and_rejects_midread_optout(self):
+        from harness.api.foundry_portable_governance import inspect_provider,GovernanceError
+        initial=self.head
+        base=self.read
+        def racing(repo,ref,path):
+            value=base(repo,ref,path)
+            if path=="AGENTS.md":
+                self.snapshots[initial]=dict(self.files)
+                self.files["AGENTS.md"]+="Foundry must not be installed.\n"
+                self.head="b"*40
+            return value
+        with self.assertRaisesRegex(GovernanceError,"PROVIDER_SNAPSHOT_CHANGED"):
+            inspect_provider(self.repo,self.branch,read_branch=self.meta,read_file=racing)
+        self.assertTrue(self.read_refs)
+        self.assertEqual(self.read_refs[0][0],initial)
+
+    def test_provider_branch_becoming_default_during_stage_never_writes(self):
+        from harness.api.foundry_portable_governance import stage_provider,GovernanceError
+        observations=0
+        def changing_default(repo,branch):
+            nonlocal observations
+            observations+=1
+            if observations>=3:
+                self.default=self.branch
+            return self.meta(repo,branch)
+        with self.assertRaisesRegex(GovernanceError,"BRANCH_BECAME_DEFAULT"):
+            stage_provider(self.repo,self.branch,authorized=True,
+                           read_branch=changing_default,read_file=self.read,
+                           write_file=self.write)
+        self.assertEqual(self.puts,[])
+
+    def test_provider_crlf_policy_is_semantically_equal_and_unchanged(self):
+        from harness.api.foundry_portable_governance import stage_provider,inspect_provider,POLICY_PATH
+        stage_provider(self.repo,self.branch,authorized=True,
+                       read_branch=self.meta,read_file=self.read,write_file=self.write)
+        before=dict(self.files)
+        self.files[POLICY_PATH]=self.files[POLICY_PATH].replace("\n","\r\n")
+        self.files["AGENTS.md"]=self.files["AGENTS.md"].replace("\n","\r\n")
+        state=inspect_provider(self.repo,self.branch,read_branch=self.meta,read_file=self.read)
+        self.assertEqual(state["status"],"ALREADY_STAGED")
+        self.assertEqual(self.files[POLICY_PATH],before[POLICY_PATH].replace("\n","\r\n"))
+        self.assertEqual(len(self.puts),2)
+
     def test_provider_branch_race_aborts_before_source_writes(self):
         from harness.api.foundry_portable_governance import stage_provider,GovernanceError
         calls=0
@@ -278,7 +326,7 @@ class ProviderOnlyHarnessTests(unittest.TestCase):
             result=self.meta(repo,branch)
             if calls==2: result['head_sha']='b'*40
             return result
-        with self.assertRaisesRegex(GovernanceError,'HEAD_CHANGED'):
+        with self.assertRaisesRegex(GovernanceError,'SNAPSHOT_CHANGED|HEAD_CHANGED'):
             stage_provider(self.repo,self.branch,authorized=True,
                            read_branch=moving,read_file=self.read,write_file=self.write)
         self.assertEqual(self.puts,[])
