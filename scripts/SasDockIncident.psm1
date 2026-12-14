@@ -285,4 +285,79 @@ function Get-SasDockUsbDriverAssessment {
     }
 }
 
-Export-ModuleMember -Function Resolve-SasDockIncidentWindow, Select-SasDockIncidentEvents, Get-SasDockEventEvidence, Get-SasDockSetupEvidence, Get-SasDockSnapshotSection, Compare-SasDockSnapshot, Write-SasDockIncidentReceipt, Get-SasDockUsbDriverAssessment
+
+# Current-snapshot USB ancestry only. A Windows placeholder VID_0000/PID_0002
+# is evidence of failed enumeration, not evidence of the real device vendor.
+# Physical USB-A port labels cannot be derived reliably from PnP IDs alone.
+function Get-SasDockUsbTopologyTrace {
+    param([object[]]$Devices)
+
+    $byId = @{}
+    foreach ($device in @($Devices | Where-Object { $null -ne $_ })) {
+        $key = [string]$device.Key
+        if ($key -and -not $byId.ContainsKey($key)) {
+            $byId[$key] = $device
+        }
+    }
+
+    $faults = @(
+        foreach ($key in @($byId.Keys | Sort-Object)) {
+            $device = $byId[$key]
+            if ($key -notmatch '(?i)^USB\\VID_0000&PID_0002' -and
+                [string]$device.Name -notmatch '(?i)Device Descriptor Request Failed') {
+                continue
+            }
+            $chain = @()
+            $visited = @{}
+            $next = $key
+            $state = 'PARENT_NOT_IN_SNAPSHOT'
+            for ($level = 0; $level -lt 16; $level++) {
+                if (-not $next) { $state = 'ROOT_REACHED'; break }
+                if ($visited.ContainsKey($next)) { $state = 'CYCLE_DETECTED'; break }
+                if (-not $byId.ContainsKey($next)) { break }
+                $visited[$next] = $true
+                $node = $byId[$next]
+                $parentId = [string]$node.Parent
+                $chain += [pscustomobject][ordered]@{
+                    Key = $next
+                    Name = [string]$node.Name
+                    Parent = $parentId
+                    LocationPaths = @($node.LocationPaths | Where-Object { $null -ne $_ })
+                    Status = [string]$node.Status
+                }
+                $next = $parentId
+                if ($level -eq 15) { $state = 'DEPTH_LIMIT' }
+            }
+            $siblingKeys = @(
+                if ($device.Parent) {
+                    foreach ($otherKey in @($byId.Keys | Sort-Object)) {
+                        if ($otherKey -ne $key -and
+                            [string]$byId[$otherKey].Parent -eq [string]$device.Parent) {
+                            $otherKey
+                        }
+                    }
+                }
+            )
+            [pscustomobject][ordered]@{
+                FaultInstance = $key
+                ActualVendorIdentity = 'UNREADABLE_DESCRIPTOR'
+                PhysicalPortLabel = 'NOT_ESTABLISHED'
+                Source = 'CURRENT_PNP_SNAPSHOT_ONLY'
+                ChainState = $state
+                Chain = @($chain)
+                SiblingKeys = @($siblingKeys)
+            }
+        }
+    )
+
+    return [pscustomobject][ordered]@{
+        Schema = 'sas-dock-usb-topology-trace/v1'
+        Source = 'CURRENT_PNP_SNAPSHOT_ONLY'
+        PhysicalPortMapping = 'NOT_ESTABLISHED'
+        HostModification = $false
+        FaultNodes = @($faults)
+        NextGate = 'Match LocationPaths and actual USB hub parent to physical dock labeling without unplugging anything; use a separately approved isolated test only if passive evidence cannot identify the port.'
+    }
+}
+
+Export-ModuleMember -Function Resolve-SasDockIncidentWindow, Select-SasDockIncidentEvents, Get-SasDockEventEvidence, Get-SasDockSetupEvidence, Get-SasDockSnapshotSection, Compare-SasDockSnapshot, Write-SasDockIncidentReceipt, Get-SasDockUsbDriverAssessment, Get-SasDockUsbTopologyTrace
