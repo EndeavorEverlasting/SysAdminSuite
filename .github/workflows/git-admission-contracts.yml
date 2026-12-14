@@ -1,0 +1,45 @@
+name: Portable Git admission contracts
+
+on:
+  push:
+    branches: [main, 'harness/**', 'feat/**', 'repair/**']
+    paths:
+      - 'harness/api/sas_git_admission.py'
+      - 'Tests/survey/test_sas_git_admission.py'
+      - 'docs/GIT_ADMISSION.md'
+      - 'AGENTS.md'
+      - '.claude/skills/repository-sprint/SKILL.md'
+      - 'CODEBASE_MAP.md'
+      - '.github/workflows/git-admission-contracts.yml'
+  pull_request:
+    paths:
+      - 'harness/api/sas_git_admission.py'
+      - 'Tests/survey/test_sas_git_admission.py'
+      - 'docs/GIT_ADMISSION.md'
+      - 'AGENTS.md'
+      - '.claude/skills/repository-sprint/SKILL.md'
+      - 'CODEBASE_MAP.md'
+      - '.github/workflows/git-admission-contracts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  admission-contracts:
+    name: Python Git admission (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and exercise portable decision and CLI contracts
+        run: |
+          python -m py_compile harness/api/sas_git_admission.py Tests/survey/test_sas_git_admission.py
+          python -m unittest discover -s Tests/survey -p test_sas_git_admission.py -v
