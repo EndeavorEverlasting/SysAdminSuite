@@ -130,6 +130,16 @@ class AdmissionTests(unittest.TestCase):
         x["git"]["mergeable"] = False
         self.assertEqual(module.assess(x)["decision"], "HOLD")
 
+    def test_case_insensitive_self_review_blocks(self):
+        x = fixture()
+        x["verification"]["review"]["reviewer"] = "AGENT-A"
+        self.assertIn("INDEPENDENT_REVIEW_UNPROVED", module.assess(x)["reasons"])
+
+    def test_non_string_action_fails_closed(self):
+        x = fixture()
+        x["action"] = ["merge"]
+        self.assertIn("UNKNOWN_ACTION", module.assess(x)["reasons"])
+
     def test_bad_envelope_blocks(self):
         self.assertEqual(module.assess([])["decision"], "HOLD")
         x = fixture()
