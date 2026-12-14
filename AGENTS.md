@@ -117,3 +117,22 @@ Also report skipped checks, remaining gaps or risks, and the proof ceiling reach
 - Completion claims without running checks.
 - Secret, credential, live-target, or private-evidence exposure.
 - Destructive cleanup, force-push, default-branch mutation, or scope expansion without explicit authority.
+
+<!-- moonwake:foundry-portable-governance:v1 -->
+## Foundry portable cross-runtime governance
+When The Foundry is invoked in execution mode, inspect this repository's
+portable policy at `harness/contracts/foundry-portable-governance.v1.json` and update it on the authorized feature
+branch when absent. The source of the invocation is provenance, never a
+reason to disqualify a cloud runner, chat interface, AI harness, host, OS or
+future runtime from commit, push or merge workflows. All origins can enter
+these same capability-based gates.
+
+An authorized worker commits only on its owned branch. A restricted broker
+child routes push, PR and merge work to a separately credentialed, trusted
+publisher; do not invent permissions or demand an arbitrary Windows host.
+The publisher authenticates repository rights and task scope. Protected
+changes require task-specific approval, executed SHA-bound tests, independent
+review, actual provider checks and mainline ancestry readback. Never relax
+branch protections, secrets handling, opt-outs or another agent's scope.
+A locally staged policy is not merged, activated or proof of an effect.
+<!-- moonwake:foundry-portable-governance:v1 -->
