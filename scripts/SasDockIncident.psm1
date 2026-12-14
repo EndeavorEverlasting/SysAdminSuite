@@ -201,4 +201,88 @@ function Write-SasDockIncidentReceipt {
     return $path
 }
 
-Export-ModuleMember -Function Resolve-SasDockIncidentWindow, Select-SasDockIncidentEvents, Get-SasDockEventEvidence, Get-SasDockSetupEvidence, Get-SasDockSnapshotSection, Compare-SasDockSnapshot, Write-SasDockIncidentReceipt
+
+# Pure, read-only assessment. Consumes the private native receipt; never acts on devices.
+# Event proximity is a lead, never proof that Lenovo, Windows Update, or a driver caused the fault.
+function Get-SasDockUsbDriverAssessment {
+    param([Parameter(Mandatory=$true)]$Receipt)
+
+    if ($Receipt.Schema -ne 'sas-dock-incident/v1' -or -not $Receipt.EventWindow) {
+        throw 'INVALID_DOCK_INCIDENT_RECEIPT'
+    }
+    $sources = @($Receipt.EventSources | Where-Object { $null -ne $_ })
+    $partial = ($sources.Count -eq 0 -or @($sources | Where-Object {
+        $_.Status -ne 'READ'
+    }).Count -gt 0 -or $null -eq $Receipt.SetupApi -or $Receipt.SetupApi.Status -ne 'READ')
+    $start = [datetime]::Parse([string]$Receipt.EventWindow.StartUtc).ToUniversalTime()
+    foreach ($source in $sources) {
+        if ($source.OldestRetainedUtc) {
+            try {
+                if ([datetime]::Parse([string]$source.OldestRetainedUtc).ToUniversalTime() -gt $start) {
+                    $partial = $true
+                }
+            } catch { $partial = $true }
+        }
+    }
+
+    $signals = @()
+    foreach ($event in @($Receipt.Timeline | Where-Object { $null -ne $_ })) {
+        $provider = [string]$event.Provider
+        $channel = [string]$event.Channel
+        $message = [string]$event.Message
+        $kind = $null
+        if (($provider -match 'USB|PnP|DeviceSetupManager' -or $channel -match 'USB|PnP') -and
+            $message -match '(?i)not recognized|device descriptor|enumerat|reset|code 43|failed|disconnected') {
+            $kind = 'USB_OR_PNP_FAULT_LEAD'
+        } elseif ($channel -match 'TaskScheduler' -and $message -match '(?i)Lenovo|Vantage') {
+            $kind = 'LENOVO_TASK_ACTIVITY_ONLY'
+        } elseif ($provider -match 'WindowsUpdateClient' -or $channel -match 'WindowsUpdateClient') {
+            $kind = 'WINDOWS_UPDATE_ACTIVITY_ONLY'
+        }
+        if ($kind -and $signals.Count -lt 64) {
+            $signals += [pscustomobject][ordered]@{
+                Kind = $kind
+                TimeUtc = [string]$event.TimeUtc
+                Channel = $channel
+                Provider = $provider
+                EventId = $event.EventId
+                RecordId = $event.RecordId
+            }
+        }
+    }
+    foreach ($section in @($Receipt.SetupApi.Sections | Where-Object { $null -ne $_ })) {
+        if ([string]$section.Header -match '(?i)Device Install' -and $signals.Count -lt 64) {
+            $signals += [pscustomobject][ordered]@{
+                Kind = 'SETUPAPI_DEVICE_INSTALL_SECTION_ONLY'
+                TimeUtc = [string]$section.TimeUtc
+                Channel = 'SetupAPI.dev.log'
+                Provider = 'SetupAPI'
+                EventId = $null
+                RecordId = $null
+            }
+        }
+    }
+    $kinds = @($signals | Select-Object -ExpandProperty Kind -Unique)
+    $next = if ('USB_OR_PNP_FAULT_LEAD' -in $kinds) {
+        'Resolve the exact affected USB instance and its parent chain; compare SetupAPI INF/package binding and updater history before recommending a change.'
+    } elseif ($signals.Count -gt 0) {
+        'Correlate independent updater and install records with the actual USB instance; timestamp proximity alone does not establish the cause.'
+    } else {
+        'Check event-source retention and previously archived private EVTX; no matching record is not proof that no device reset occurred.'
+    }
+    return [pscustomobject][ordered]@{
+        Schema = 'sas-dock-usb-driver-assessment/v1'
+        EvidenceWindow = $Receipt.EventWindow
+        Coverage = if ($partial) { 'PARTIAL' } else { 'COLLECTED_SOURCES_READ' }
+        SignalKinds = @($kinds)
+        Signals = @($signals)
+        CausalAttribution = 'UNRESOLVED'
+        DriverPackageChanged = 'NOT_ESTABLISHED'
+        LenovoInitiator = 'NOT_ESTABLISHED'
+        PhysicalBluetoothAcceptance = 'NOT_OBSERVED_BY_COLLECTOR'
+        NextReadOnlyGate = $next
+        MutationAuthorized = $false
+    }
+}
+
+Export-ModuleMember -Function Resolve-SasDockIncidentWindow, Select-SasDockIncidentEvents, Get-SasDockEventEvidence, Get-SasDockSetupEvidence, Get-SasDockSnapshotSection, Compare-SasDockSnapshot, Write-SasDockIncidentReceipt, Get-SasDockUsbDriverAssessment

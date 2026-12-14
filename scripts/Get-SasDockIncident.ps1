@@ -124,6 +124,8 @@ try {
         SetupApi = $setup
         Comparison = if ($previous) { [ordered]@{ BaselineSnapshotUtc = $previous.Snapshot.StartedUtc; Sections = @(Compare-SasDockSnapshot -Before $previous.Snapshot -After $snapshot) } } else { $null }
     }
+    # Attach a pure, local assessment to the same private receipt. This is not a driver fix or RCA verdict.
+    $receipt['Assessment'] = Get-SasDockUsbDriverAssessment -Receipt ([pscustomobject]$receipt)
     $incomplete = $eventLogs[0].Status -ne 'READ' -or
         @($eventLogs | Where-Object Status -in @('QUERY_FAILED', 'QUERY_PARTIAL', 'TRUNCATED')).Count -gt 0 -or
         $setup.Status -ne 'READ' -or
