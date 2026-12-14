@@ -2,6 +2,24 @@
 
 **Owner:** The local agent in the affected Windows installation and signed-in session. The assignment is to run the collector, inspect its receipt, and return findings on which functionality changed during the specified interval. The [field guide](../field/DOCK-INCIDENT-CAPTURE.md) owns launch and recovery instructions. [PR #574](https://github.com/EndeavorEverlasting/SysAdminSuite/pull/574) establishes the repository implementation.
 
+## Ready Windows assignment — December 13 USB/Lenovo notification
+
+**Parent:** [SysAdminSuite #580](https://github.com/EndeavorEverlasting/SysAdminSuite/issues/580). The operator reported a Windows **USB device not recognized** notification and apparent driver reset at **2026-12-13 21:32–21:33 EST**. At 22:08 EST the Bluetooth mouse worked. Suspected Lenovo driver activity is a lead, **not** proof that Lenovo initiated or installed anything.
+
+**Already implemented source:** \`Capture-DockIncident.cmd\` → \`scripts/Open-SasDockIncident.ps1\` (canonical checkout, refreshed main, network restoration, local admission) → \`scripts/Get-SasDockIncident.ps1\` + \`scripts/SasDockIncident.psm1\` (event/SetupAPI capture and pure \`Get-SasDockUsbDriverAssessment\`). These are tracked in [SysAdminSuite main](https://github.com/EndeavorEverlasting/SysAdminSuite/tree/main) and are not greenfield handoff instructions. Source can be prototyped, validated and merged from any eligible harness; **physical Windows proof requires the real affected host**.
+
+**First safe step for the local Windows agent:** admit the intended interactive user and clean current canonical checkout using the repository's existing freshness/return-posture contract. Then execute the *tracked* CMD front door from that admitted checkout:
+
+\`\`\`cmd
+Capture-DockIncident.cmd -Start "2026-12-13T21:20:00-05:00" -End "2026-12-13T21:45:00-05:00" -Observation "21:32-21:33 USB device not recognized; Lenovo driver activity suspected. 22:08 mouse/Bluetooth working."
+\`\`\`
+
+The launcher writes a private \`sas-dock-incident/v1\` JSON receipt containing \`Assessment\` with schema \`sas-dock-usb-driver-assessment/v1\`. Inspect **Assessment.Coverage**, **Signals**, **SetupApi**, **EventSources**, actual PnP parent and bound INF/driver; do not confuse current snapshot with historical event proof. Correlate exact device, SetupAPI section and updater task, recording **USB re-enumeration**, **driver install**, and **initiating updater/process** as separate hypotheses. Independent observed mouse movement/clicks and speaker audio are separate proof dimensions, never auto-derived from a PnP list.
+
+**Negative gates:** a Lenovo task near the event does not establish Lenovo as initiator; successful SetupAPI section does not prove an INF changed; missing/disabled/expired log does not prove no event; a current working mouse does not prove the historical failure did not occur. Do not disable Lenovo/Windows updates, restart radio, reinstall drivers, alter scheduled tasks, unpair anything, reboot or change peripherals on this evidence alone. Protect unrelated hosts, repositories, input, settings and current network posture. If freshness admission or event-log retention fails, report the exact private blocker; retain all read-only evidence.
+
+**Native source regressions:** run \`Tests/survey/Test-SasDockIncident.ps1\` on an admitted Windows PowerShell 5.1 host (it tests classification, incomplete coverage, no causal self-certification, archive and admission boundaries), plus the repository's unchanged routing/field contract validators. Independent CI/source reviewer and default-branch merge/readback certify source only; a real local agent must return the private path, affected device and event references for actual host RCA. MoonWake's existing protected Work Graph/broker/opt-out remains the only host-dispatch authority: this page and a PR are **not** a dispatched worker.
+
 ## Run the investigation
 
 1. Confirm the incident occurred on this Windows installation. Take the incident start, exclusive end, UTC offsets, and user observations from the private assignment. Resolve the canonical development checkout and follow the [operator command handoff](../../harness/skills/operator-command-handoff/SKILL.md), including the starting network, origin/default-branch freshness, and LocalOnly capture. Preserve unrelated local work. Keep the checkout commit and Windows session identification in the private result.
