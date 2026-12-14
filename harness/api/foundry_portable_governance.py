@@ -148,6 +148,13 @@ def _observed_default_branch(root: Path) -> str:
     ref = default.stdout.strip()
     if default.returncode or not ref.startswith("origin/") or ref == "origin/":
         raise GovernanceError("DEFAULT_BRANCH_NOT_OBSERVED")
+    # A dangling origin/HEAD symbolic ref is only a name, not a branch.
+    resolved = subprocess.run(
+        ["git", "-C", str(root), "rev-parse", "--verify", "--quiet",
+         "refs/remotes/" + ref + "^{commit}"],
+        capture_output=True, text=True, check=False, timeout=15)
+    if resolved.returncode or not resolved.stdout.strip():
+        raise GovernanceError("DEFAULT_BRANCH_REF_NOT_RESOLVED")
     return ref[len("origin/"):]
 
 
