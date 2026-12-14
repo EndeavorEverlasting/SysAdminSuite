@@ -17,6 +17,7 @@ Triggers route work only. They never authorize network activity, target mutation
 - **One writer per branch:** parallel agents use isolated branches or worktrees and do not make competing writes.
 - **Reuse before replacing:** search for canonical authorities, helpers, scripts, schemas, validators, and naming patterns before inventing.
 - **No completion without proof or convergence:** plans, acknowledgments, summaries, generated text, unexecuted commands, a merely green branch, and an unmerged mergeable PR are not completion when authorized integration into the current default branch remains safe.
+- **Default-granted scoped Git lifecycle:** ordinary in-scope branch commits and pushes need no per-step operator reapproval across harnesses; evidence-gated, independent-review, exact-head merge convergence follows `docs/GIT_ADMISSION.md` and `harness/api/sas_git_admission.py`. This is not force-push, live-target mutation, branch-rule bypass, or self-approval authority.
 ## Instruction precedence
 When instructions conflict, use this order:
 1. Platform, security, legal, and repo-owner instructions.
