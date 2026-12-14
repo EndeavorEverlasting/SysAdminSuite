@@ -81,16 +81,24 @@ def assess(evidence: object) -> dict:
         if not isinstance(checks, list) or not checks:
             reasons.append("CHECKS_MISSING")
         else:
+            required_seen = False
             for check in checks:
-                if not isinstance(check, dict) or not check.get("name"):
+                if (not isinstance(check, dict)
+                        or not isinstance(check.get("name"), str)
+                        or not check["name"].strip()
+                        or not isinstance(check.get("required"), bool)):
                     reasons.append("INVALID_CHECK")
-                    break
+                    continue
+                if check["required"] is True:
+                    required_seen = True
                 if check.get("head_sha") != head:
                     reasons.append("STALE_CHECK")
+                # Optional checks may be recorded, but real failing checks
+                # are not dismissed as green merely because they are optional.
                 if check.get("conclusion") != "success":
                     reasons.append("CHECK_NOT_GREEN")
-                if check.get("required") is not True:
-                    reasons.append("CHECK_REQUIREMENT_UNVERIFIED")
+            if not required_seen:
+                reasons.append("REQUIRED_CHECK_NOT_PROVED")
         e2e = _get(evidence, "verification", "e2e")
         if not isinstance(e2e, dict):
             reasons.append("E2E_CLASSIFICATION_MISSING")
@@ -141,7 +149,7 @@ def main() -> int:
     try:
         payload = json.loads(args.input.read_text(encoding="utf-8"))
         result = assess(payload)
-    except (OSError, UnicodeError, ValueError) as exc:
+    except (OSError, UnicodeError, ValueError, RecursionError):
         result = {"schema_version": VERSION, "decision": "HOLD",
                   "reasons": ["EVIDENCE_READ_OR_PARSE_FAILED"],
                   "execution_performed": False}
