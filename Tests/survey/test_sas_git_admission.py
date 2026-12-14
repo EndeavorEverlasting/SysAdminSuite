@@ -162,7 +162,7 @@ class AdmissionTests(unittest.TestCase):
         self.assertIn("INDEPENDENT_REVIEW_UNPROVED", module.assess(x)["reasons"])
 
     def test_blank_and_padded_review_identifiers_fail_closed(self):
-        for author, reviewer in ((" ", "\\t"), ("agent-a", " AGENT-A ")):
+        for author, reviewer in ((" ", "\t"), ("agent-a", " AGENT-A ")):
             with self.subTest(author=author, reviewer=reviewer):
                 x = fixture()
                 x["verification"]["review"]["author"] = author
