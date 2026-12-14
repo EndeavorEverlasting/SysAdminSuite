@@ -16,6 +16,8 @@ class PortableGovernanceTests(unittest.TestCase):
         subprocess.run(["git", "-C", str(self.root), "-c", "user.email=test@example.invalid", "-c", "user.name=Test",
                         "commit", "--allow-empty", "-qm", "init"], check=True)
         subprocess.run(["git", "-C", str(self.root), "checkout", "-q", "-b", "feature/portable"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "update-ref", "refs/remotes/origin/main", "HEAD"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main"], check=True)
         (self.root / "AGENTS.md").write_text("# Existing rules\n\nProtect source code.\n")
 
     def test_origin_independence_for_unknown_cloud_chat_and_os(self):
@@ -79,6 +81,23 @@ class PortableGovernanceTests(unittest.TestCase):
             stage(self.root, base_branch="main", authorized=False)
         subprocess.run(["git", "-C", str(self.root), "checkout", "-q", "main"], check=True)
         with self.assertRaisesRegex(GovernanceError, "NONDEFAULT"):
+            stage(self.root, base_branch="main", authorized=True)
+        self.assertFalse((self.root / POLICY_PATH).exists())
+
+    def test_master_default_is_never_mutated_by_main_assumption(self):
+        subprocess.run(["git", "-C", str(self.root), "branch", "master"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "update-ref", "refs/remotes/origin/master", "HEAD"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master"], check=True)
+        subprocess.run(["git", "-C", str(self.root), "checkout", "-q", "master"], check=True)
+        with self.assertRaisesRegex(GovernanceError, "DEFAULT_BRANCH_MISMATCH"):
+            stage(self.root, base_branch="main", authorized=True)
+        with self.assertRaisesRegex(GovernanceError, "NONDEFAULT"):
+            stage(self.root, base_branch="master", authorized=True)
+        self.assertFalse((self.root / POLICY_PATH).exists())
+
+    def test_missing_origin_head_does_not_guess_a_default(self):
+        subprocess.run(["git", "-C", str(self.root), "symbolic-ref", "--delete", "refs/remotes/origin/HEAD"], check=True)
+        with self.assertRaisesRegex(GovernanceError, "DEFAULT_BRANCH_NOT_OBSERVED"):
             stage(self.root, base_branch="main", authorized=True)
         self.assertFalse((self.root / POLICY_PATH).exists())
 
