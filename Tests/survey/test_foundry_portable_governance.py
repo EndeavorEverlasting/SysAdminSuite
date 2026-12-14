@@ -117,6 +117,13 @@ class PortableGovernanceTests(unittest.TestCase):
             stage(self.root, base_branch="main", authorized=True)
         self.assertFalse((self.root / POLICY_PATH).exists())
 
+    def test_new_owner_optout_after_stage_is_detected(self):
+        stage(self.root, base_branch="main", authorized=True)
+        target = self.root / "AGENTS.md"
+        target.write_text(target.read_text() + "Foundry is opted out; do not install Foundry governance.\n")
+        with self.assertRaisesRegex(GovernanceError, "PREEXISTING_GOVERNANCE_CONFLICT"):
+            inspect(self.root)
+
     def test_existing_policy_preserved_without_overwrite(self):
         path = self.root / POLICY_PATH
         path.parent.mkdir(parents=True)
