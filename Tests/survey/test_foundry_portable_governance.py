@@ -180,5 +180,102 @@ class PortableGovernanceTests(unittest.TestCase):
         self.assertIn("cross-runtime", (self.root / "AGENTS.md").read_text())
 
 
+class ProviderOnlyHarnessTests(unittest.TestCase):
+    """A chat/cloud harness with a trusted provider tool needs no git clone."""
+    def setUp(self):
+        from harness.api.foundry_portable_governance import _provider_file
+        import hashlib
+        self.repo="EndeavorEverlasting/SysAdminSuite"
+        self.branch="feature/cloud-governance"
+        self.head="a"*40
+        self.default="main"
+        self.files={"AGENTS.md": "# Existing owner instructions\n"}
+        self.puts=[]
+        self.counter=1
+
+    def meta(self, repo, branch):
+        assert (repo,branch)==(self.repo,self.branch)
+        return {"repository":repo,"default_branch":self.default,"head_sha":self.head}
+
+    def read(self,repo,branch,path):
+        import hashlib
+        assert (repo,branch)==(self.repo,self.branch)
+        content=self.files.get(path)
+        if content is None: return None
+        raw=content.encode('utf-8')
+        oid=hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\x00'+raw).hexdigest()
+        return {"content":content,"sha":oid}
+
+    def write(self,repo,branch,path,file_sha,expected_head,content):
+        assert (repo,branch)==(self.repo,self.branch)
+        assert expected_head==self.head
+        current=self.read(repo,branch,path)
+        assert file_sha==(current['sha'] if current else None)
+        self.files[path]=content
+        self.puts.append(path)
+        self.head=f'{self.counter:040x}'
+        self.counter+=1
+        return {"commit_sha":self.head}
+
+    def test_provider_only_cloud_stages_and_rechecks_without_checkout(self):
+        from harness.api.foundry_portable_governance import stage_provider,inspect_provider,POLICY_PATH
+        before=inspect_provider(self.repo,self.branch,read_branch=self.meta,read_file=self.read)
+        self.assertEqual(before['status'],'STAGING_REQUIRED')
+        result=stage_provider(self.repo,self.branch,authorized=True,
+                              read_branch=self.meta,read_file=self.read,write_file=self.write)
+        self.assertEqual(result['status'],'PROVIDER_STAGED_SOURCE_READBACK')
+        self.assertEqual(self.puts,[POLICY_PATH,'AGENTS.md'])
+        self.assertTrue(self.files['AGENTS.md'].startswith('# Existing owner instructions\n'))
+        self.assertFalse(result['provider_authenticated'])
+        self.assertFalse(result['provider_activated'])
+        self.assertFalse(result['permission_granted'])
+        again=stage_provider(self.repo,self.branch,authorized=True,
+                             read_branch=self.meta,read_file=self.read,write_file=self.write)
+        self.assertEqual(again['status'],'ALREADY_STAGED')
+        self.assertEqual(len(self.puts),2)
+
+    def test_provider_default_branch_or_unapproved_task_never_mutates(self):
+        from harness.api.foundry_portable_governance import stage_provider,GovernanceError
+        with self.assertRaisesRegex(GovernanceError,'AUTHORITY'):
+            stage_provider(self.repo,self.branch,authorized=False,
+                           read_branch=self.meta,read_file=self.read,write_file=self.write)
+        self.default=self.branch
+        with self.assertRaisesRegex(GovernanceError,'NONDEFAULT'):
+            stage_provider(self.repo,self.branch,authorized=True,
+                           read_branch=self.meta,read_file=self.read,write_file=self.write)
+        self.assertEqual(self.puts,[])
+
+    def test_provider_optout_blocks_automatic_staging(self):
+        from harness.api.foundry_portable_governance import stage_provider,GovernanceError
+        self.files['AGENTS.md']='Foundry must not be installed.\n'
+        with self.assertRaisesRegex(GovernanceError,'PREEXISTING_GOVERNANCE_CONFLICT'):
+            stage_provider(self.repo,self.branch,authorized=True,
+                           read_branch=self.meta,read_file=self.read,write_file=self.write)
+        self.assertEqual(self.puts,[])
+
+    def test_provider_blob_spoof_blocks_staging(self):
+        from harness.api.foundry_portable_governance import inspect_provider,GovernanceError
+        def bad_read(repo,branch,path):
+            value=self.read(repo,branch,path)
+            return {**value,'sha':'f'*40} if value else None
+        with self.assertRaisesRegex(GovernanceError,'BLOB_MISMATCH'):
+            inspect_provider(self.repo,self.branch,read_branch=self.meta,read_file=bad_read)
+        self.assertEqual(self.puts,[])
+
+    def test_provider_branch_race_aborts_before_source_writes(self):
+        from harness.api.foundry_portable_governance import stage_provider,GovernanceError
+        calls=0
+        def moving(repo,branch):
+            nonlocal calls
+            calls+=1
+            result=self.meta(repo,branch)
+            if calls==2: result['head_sha']='b'*40
+            return result
+        with self.assertRaisesRegex(GovernanceError,'HEAD_CHANGED'):
+            stage_provider(self.repo,self.branch,authorized=True,
+                           read_branch=moving,read_file=self.read,write_file=self.write)
+        self.assertEqual(self.puts,[])
+
+
 if __name__ == "__main__":
     unittest.main()
