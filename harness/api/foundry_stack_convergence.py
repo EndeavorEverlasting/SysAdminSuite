@@ -83,6 +83,7 @@ def diagnose(entry: dict) -> dict:
     deferred = (auth.get("risk") == "ROUTINE"
                 and auth.get("standing_grant") is True
                 and auth.get("review_fallback_qualified") is True
+                and auth.get("trusted_main_policy_verified") is True
                 and review.get("changes_requested") is False
                 and review.get("unresolved_findings") is False)
     if not (approved or deferred):
