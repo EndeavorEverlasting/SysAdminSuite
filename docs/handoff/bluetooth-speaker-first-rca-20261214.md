@@ -9,7 +9,9 @@
 3. **Do not rectify the keyboard.** It was already working in wireless mode and remains out of repair scope.
 4. **Independently determine and prevent the shared recurrence** if credible evidence links a radio/USB/driver cycle to both endpoints. Functional recovery and proven root cause are different outcomes.
 
-**10:48 EST operator event:** apparent Lenovo-related driver cycle with Bluetooth device disconnects. Lenovo updater causation, exact installed driver package and a shared failure mechanism are **unconfirmed hypotheses**. No host repair, reconnect or audible success has yet been observed in this conversation after that event.
+**10:48 EST operator event:** apparent Lenovo-related driver cycle with Bluetooth device disconnects. Lenovo updater causation, exact installed driver package and a shared failure mechanism are **unconfirmed hypotheses**.
+
+**2026-12-14 ~15:17 EST speaker acceptance:** operator confirmed SineAudio playback is working (`AUDIO_HEARD` via `AcknowledgeAudibleWitness`). Causal attribution remains **UNKNOWN**. ProtoArc Bluetooth physical acceptance remains deferred after speaker.
 
 ## Known proof floor — do not restart exhausted troubleshooting
 
@@ -61,3 +63,11 @@ Return `CHANGED | PROVED | NEXT` with actual local source SHA, launcher/exit sta
 ### Next-agent instruction
 
 > Continue SysAdminSuite #580 from this handoff and its typed JSON contract. Recover current Git and local private receipts; do not repeat exhausted UI steps. Execute the first admitted read-only 10:48 dock/radio capture and exact SineAudio endpoint baseline. Verify #595 InspectAudio source/runtime before using it. Restore **audible speaker first**, then physically verified mouse Bluetooth, while preserving the wireless keyboard and mouse fallback. Pursue upstream USB/driver RCA separately, without inventing Lenovo attribution or applying unapproved mutations. Return exact private host evidence and one next justified action.
+
+### Eleventh Gear (CANDIDATE)
+
+Status remains **CANDIDATE** — Stage 11 trust credit is not claimed. Skill blob `7144de97`; candidate checkout head `cb71cd82` (earlier declared pin `a909dd61` is an ancestor, not current HEAD). Unknown causal attribution (Lenovo package / dock USB / A2DP renegotiate) stays unknown. Inherit Tenth obligations via Eighth floor where runnable; do not promote trust from host-ladder receipts alone.
+
+### Deterministic silent-audio strangler
+
+Use Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio for the association-preserving ladder (volume, KS kick, default flip, Sine stack pnputil restart, acoustic probe). Operator silence means not-heard. When classification is HOST_RENDERING_ACOUSTIC_SILENT, the next gate is a physical speaker power or mode cycle—not another host-only loop. Recover fails closed on a recent physical gate (`RECENT_PHYSICAL_GATE_STILL_OPEN`); after the operator power/mode-cycles the speaker, reopen with `Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio -AcknowledgePhysicalCycle`, then wait for an audible YouTube witness.

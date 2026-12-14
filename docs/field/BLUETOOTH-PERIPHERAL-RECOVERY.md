@@ -38,6 +38,22 @@ After verifying the current launcher or approved portable release, run `profile-
 
 The receipt records the exact device, the action, the native response, and observations before and after the attempt under `%LOCALAPPDATA%\SysAdminSuite\Evidence\Bluetooth`. A one-shot restore exits 0 for `ALREADY_CONNECTED` or `CONNECTED_OBSERVED`, 2 when connection could not be verified, and 1 for a profile/launch failure. `PAIRED_CONNECTION_NOT_OBSERVED` keeps successful pairing separate from an observed link. Verify actual pointer movement and clicks or audio playback for physical acceptance.
 
+`ALREADY_CONNECTED` is Windows link evidence only. It is **not** proof of audible speaker playback. Do not stop a connected-but-silent speaker incident at `SasBluetooth.cmd restore`.
+
+## Connected-but-silent Bluetooth speaker (association-preserving)
+
+Use this lane when Windows shows Connected audio (or a healthy A2DP/MEDIA node) but the operator does not hear playback. Operator silence means **not-heard**. Keep mouse/keyboard fallbacks intact; do not unpair, reset the radio, or interrupt working input by default.
+
+| Command | Behavior | Rights and context |
+| --- | --- | --- |
+| `Recover-BluetoothPeripheral.cmd -Action InspectAudio` | Read-only Core Audio roles, peak sample, related PnP and services | Read-only; private evidence only |
+| `Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio` | One-shot association-preserving ladder: ensure volume → IAudioClient kick → default flip → MEDIA pnputil restart → ACL transport bounce → acoustic probe | Intended interactive user; no radio reset/unpair |
+| `Recover-BluetoothPeripheral.cmd -Action BounceSilentAudioTransport` | Disconnect/reconnect Classic ACL for the exact speaker only (bypasses `ALREADY_CONNECTED` restore no-op; keeps pairing) | Intended interactive user |
+| `Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio -AcknowledgePhysicalCycle` | Operator-attested speaker power/mode cycle, then re-run the host ladder | Only after a physical power or mode cycle |
+| `Recover-BluetoothPeripheral.cmd -Action AcknowledgeAudibleWitness` | Record operator-heard playback (`AUDIO_HEARD`) | Only after independent audible confirmation |
+
+When classification is `HOST_RENDERING_ACOUSTIC_SILENT`, stop host-only looping. The next gate is a physical speaker power or mode cycle (`PHYSICAL_SPEAKER_POWER_OR_MODE_CYCLE`). Recover fails closed on a recent physical gate (`RECENT_PHYSICAL_GATE_STILL_OPEN`) until `-AcknowledgePhysicalCycle`. Audible YouTube (or equivalent) playback remains the operator acceptance proof; Core Audio peak is not physical sound proof.
+
 ## Responsible owners
 
 SysAdminSuite owns OS service, Bluetooth adapter and driver recovery. BetterInstincts owns cooperative game capture/input and must preserve OS peripheral preferences. Companion fix: BetterInstincts branch `fix/capture-desktop-ownership-20261110`, `docs/PERIPHERAL_INCIDENT.md`. No responsible Cursor session has been established.

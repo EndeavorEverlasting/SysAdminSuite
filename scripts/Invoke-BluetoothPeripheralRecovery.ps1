@@ -1,11 +1,147 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('Inspect','StartUserService','EnsureServices','RestartAdapter','ReenumerateAdapter')][string]$Action='Inspect',
+    [ValidateSet('Inspect','InspectAudio','KickSilentAudio','RenegotiateSilentAudioDefaults','RestartSilentAudioMedia','EnsureSilentAudioVolume','ProbeSilentAudioAcoustic','RecoverSilentAudio','BounceSilentAudioTransport','AcknowledgeAudibleWitness','StartUserService','EnsureServices','RestartAdapter','ReenumerateAdapter')][string]$Action='Inspect',
     [string]$InstanceId,
     [ValidatePattern('^$|^BluetoothUserService_[a-zA-Z0-9]+$')][string]$ServiceName,
-    [string]$OutputRoot = (Join-Path $env:LOCALAPPDATA 'SysAdminSuite\Evidence\Bluetooth')
+    [string]$OutputRoot = (Join-Path $env:LOCALAPPDATA 'SysAdminSuite\Evidence\Bluetooth'),
+    [switch]$AcknowledgePhysicalCycle
 )
 $ErrorActionPreference='Stop'
+if($Action -eq 'InspectAudio') {
+    # Native read-only audio diagnosis, preserving pairings and the current failure.
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    try {
+        & (Join-Path $PSScriptRoot 'Get-SasBluetoothAudioPath.ps1') -OutputRoot $run
+        exit 0
+    } catch {
+        Write-Error ('AUDIO_PATH_CAPTURE_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
+
+
+if($Action -eq 'RenegotiateSilentAudioDefaults') {
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    try {
+        & (Join-Path $PSScriptRoot 'Invoke-SasBluetoothSilentAudioDefaultFlip.ps1') -OutputRoot $run
+        exit $LASTEXITCODE
+    } catch {
+        Write-Error ('SILENT_AUDIO_DEFAULT_FLIP_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
+
+
+
+
+
+
+if($Action -eq 'BounceSilentAudioTransport') {
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    try {
+        & (Join-Path $PSScriptRoot 'Invoke-SasBluetoothSilentAudioTransportBounce.ps1') -OutputRoot $run
+        exit $LASTEXITCODE
+    } catch {
+        Write-Error ('SILENT_AUDIO_TRANSPORT_BOUNCE_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
+
+if($Action -eq 'AcknowledgeAudibleWitness') {
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    $receipt = [ordered]@{
+        schema = 'sas.bluetooth.audible-witness/v1'
+        status = 'AUDIO_HEARD'
+        effect = 'OPERATOR_AUDIBLE_WITNESS_RECORDED'
+        audible_playback = 'OPERATOR_HEARD'
+        operator_silence_means = 'NOT_HEARD'
+        proof = 'OPERATOR_YOUTUBE_OR_EQUIVALENT_WITNESS'
+        physical_sound_proof = 'INDEPENDENT_OPERATOR_WITNESS'
+        radio_reset = $false
+        unpair = $false
+        attested_at = (Get-Date).ToString('o')
+    }
+    $file = Join-Path $run ('audible-witness-' + [guid]::NewGuid().ToString('N') + '.json')
+    $receipt | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $file -Encoding UTF8
+    [pscustomobject]@{
+        Status = $receipt.status
+        Evidence = $file
+        AudiblePlayback = $receipt.audible_playback
+        NextGate = 'SPEAKER_ACCEPTANCE_COMPLETE_THEN_MOUSE_IF_NEEDED'
+    } | ConvertTo-Json -Compress
+    exit 0
+}
+
+if($Action -eq 'RecoverSilentAudio') {
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    try {
+        if($AcknowledgePhysicalCycle) {
+            & (Join-Path $PSScriptRoot 'Invoke-SasBluetoothSilentAudioRecover.ps1') -OutputRoot $run -AcknowledgePhysicalCycle
+        } else {
+            & (Join-Path $PSScriptRoot 'Invoke-SasBluetoothSilentAudioRecover.ps1') -OutputRoot $run
+        }
+        exit $LASTEXITCODE
+    } catch {
+        Write-Error ('SILENT_AUDIO_RECOVER_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
+
+if($Action -eq 'ProbeSilentAudioAcoustic') {
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    try {
+        & (Join-Path $PSScriptRoot 'Invoke-SasBluetoothSilentAudioAcousticProbe.ps1') -OutputRoot $run
+        exit $LASTEXITCODE
+    } catch {
+        Write-Error ('SILENT_AUDIO_ACOUSTIC_PROBE_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
+
+if($Action -eq 'EnsureSilentAudioVolume') {
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    try {
+        & (Join-Path $PSScriptRoot 'Invoke-SasBluetoothSilentAudioEnsureVolume.ps1') -OutputRoot $run
+        exit $LASTEXITCODE
+    } catch {
+        Write-Error ('SILENT_AUDIO_ENSURE_VOLUME_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
+
+if($Action -eq 'RestartSilentAudioMedia') {
+    # Association-preserving pnputil restart of the exact MEDIA node (A2DP render stack).
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    try {
+        & (Join-Path $PSScriptRoot 'Invoke-SasBluetoothSilentAudioMediaRestart.ps1') -OutputRoot $run
+        exit $LASTEXITCODE
+    } catch {
+        Write-Error ('SILENT_AUDIO_MEDIA_RESTART_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
+
+if($Action -eq 'KickSilentAudio') {
+    # Association-preserving Core Audio IAudioClient open/start/stop on current default render.
+    # For connected-but-silent A2DP when Windows Connected + meter may already be nonzero.
+    $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
+    New-Item -ItemType Directory -Path $run -Force | Out-Null
+    try {
+        & (Join-Path $PSScriptRoot 'Invoke-SasBluetoothSilentAudioKick.ps1') -OutputRoot $run
+        exit $LASTEXITCODE
+    } catch {
+        Write-Error ('SILENT_AUDIO_KICK_FAILED: ' + $_.Exception.Message)
+        exit 1
+    }
+}
 $run=Join-Path $OutputRoot ((Get-Date -Format 'yyyyMMdd-HHmmss-fff')+'-'+[guid]::NewGuid().ToString('N').Substring(0,8))
 New-Item -ItemType Directory -Path $run -Force | Out-Null
 function Get-ScreenshotPreference {

@@ -13,7 +13,10 @@
     "Bluetooth pairing PIN",
     "Bluetooth peripheral recovery",
     "wireless mouse driver broke",
-    "BluetoothUserService"
+    "BluetoothUserService",
+    "Bluetooth audio output silent",
+    "Bluetooth connected but no sound",
+    "connected but silent Bluetooth audio"
   ],
   "evidence_policy": {
     "private_root": "%LOCALAPPDATA%\\SysAdminSuite\\Evidence\\Bluetooth",
@@ -116,5 +119,59 @@
     "strangle_owner": "MoonWake#1062",
     "unknown_effect": "RECONCILE_BEFORE_RETRY",
     "certification": "SOURCE_TESTS_DISTINCT_FROM_WINDOWS_DEVICE_AND_AUDIO"
+  },
+  "silent_audio_inspection": {
+    "entrypoint": "Recover-BluetoothPeripheral.cmd -Action InspectAudio",
+    "source": "scripts/Get-SasBluetoothAudioPath.ps1",
+    "decision_adapter": "harness/api/sas_bluetooth_silent_audio_route.py",
+    "canonical_decision_delegate": "harness/api/sas_bluetooth_recovery_decision.py",
+    "core_audio_source": "scripts/SasBluetoothAudioPath.cs",
+    "effect": "LOCAL_READ_ONLY",
+    "requires_approval": false,
+    "preconditions": [
+      "FAILED_STATE_PRESERVED",
+      "EXACT_OUTPUT_IDENTITY_FROM_PRIVATE_READBACK"
+    ],
+    "evidence": [
+      "CORE_AUDIO_DEFAULT_RENDER_ROLES",
+      "CORE_AUDIO_PEAK_SAMPLE",
+      "AUDIO_AND_BLUETOOTH_PNP",
+      "SERVICE_STATUS",
+      "TIME_BOUNDED_SYSTEM_EVENTS"
+    ],
+    "host_proof": "WINDOWS_NATIVE_COMPILE_AND_CAPTURE_REQUIRED",
+    "physical_sound_proof": "INDEPENDENT_OPERATOR_WITNESS_REQUIRED",
+    "privacy": "PRIVATE_LOCAL_EVIDENCE_ONLY",
+    "no_effect": [
+      "NO_SPEAKER_CYCLE",
+      "NO_MODE_CHANGE",
+      "NO_DISCONNECT",
+      "NO_UNPAIR",
+      "NO_DRIVER_OR_SERVICE_RESET"
+    ],
+    "controlled_experiment_entrypoint": "Recover-BluetoothPeripheral.cmd -Action KickSilentAudio",
+    "controlled_experiment_effect": "ASSOCIATION_PRESERVING_IAUDIOCLIENT_OPEN_START_STOP",
+    "controlled_experiment_requires_operator_audible_witness": true,
+    "escalation_ladder": [
+      "Recover-BluetoothPeripheral.cmd -Action InspectAudio",
+      "Recover-BluetoothPeripheral.cmd -Action EnsureSilentAudioVolume",
+      "Recover-BluetoothPeripheral.cmd -Action KickSilentAudio",
+      "Recover-BluetoothPeripheral.cmd -Action RenegotiateSilentAudioDefaults",
+      "Recover-BluetoothPeripheral.cmd -Action RestartSilentAudioMedia",
+      "Recover-BluetoothPeripheral.cmd -Action ProbeSilentAudioAcoustic",
+      "Recover-BluetoothPeripheral.cmd -Action BounceSilentAudioTransport",
+      "Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio"
+    ],
+    "media_restart_entrypoint": "Recover-BluetoothPeripheral.cmd -Action RestartSilentAudioMedia",
+    "operator_silence_means": "NOT_HEARD",
+    "acoustic_probe_entrypoint": "Recover-BluetoothPeripheral.cmd -Action ProbeSilentAudioAcoustic",
+    "physical_gate_when": "HOST_RENDERING_ACOUSTIC_SILENT",
+    "physical_gate": "PHYSICAL_SPEAKER_POWER_OR_MODE_CYCLE",
+    "physical_gate_fail_closed": "RECENT_PHYSICAL_GATE_STILL_OPEN",
+    "physical_cycle_ack_entrypoint": "Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio -AcknowledgePhysicalCycle",
+    "recover_entrypoint": "Recover-BluetoothPeripheral.cmd -Action RecoverSilentAudio",
+    "audible_witness_entrypoint": "Recover-BluetoothPeripheral.cmd -Action AcknowledgeAudibleWitness",
+    "bypass_already_connected_restore": true,
+    "transport_bounce_entrypoint": "Recover-BluetoothPeripheral.cmd -Action BounceSilentAudioTransport"
   }
 }
