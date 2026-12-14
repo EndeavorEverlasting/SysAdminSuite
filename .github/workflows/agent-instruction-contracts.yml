@@ -19,6 +19,9 @@ on:
       - 'docs/OPERATOR_COMMUNICATION_STYLE.md'
       - 'docs/HH_KIOSK_DELIVERY_COORDINATION_HANDOFF.md'
       - 'docs/END_TO_END_TESTING_POSTURE.md'
+      - 'docs/prompts.json'
+      - 'docs/prompt-kit.html'
+      - 'Tests/survey/test_prompt_registry_contracts.py'
       - 'harness/api/agent-capability-manifest.json'
       - 'harness/api/agent-routing-manifest.json'
       - 'harness/api/fan-cooling-task-ownership.v1.json'
@@ -74,6 +77,9 @@ on:
       - 'docs/OPERATOR_COMMUNICATION_STYLE.md'
       - 'docs/HH_KIOSK_DELIVERY_COORDINATION_HANDOFF.md'
       - 'docs/END_TO_END_TESTING_POSTURE.md'
+      - 'docs/prompts.json'
+      - 'docs/prompt-kit.html'
+      - 'Tests/survey/test_prompt_registry_contracts.py'
       - 'harness/api/agent-capability-manifest.json'
       - 'harness/api/agent-routing-manifest.json'
       - 'harness/api/fan-cooling-task-ownership.v1.json'
@@ -135,6 +141,7 @@ jobs:
           Tests/survey/test_operator_communication_style_contracts.py
           harness/validators/validate-operator-communication-semantics.py
           Tests/survey/test_agent_instruction_factoring_contracts.py
+          Tests/survey/test_prompt_registry_contracts.py
           Tests/survey/test_agent_capability_manifest_contracts.py
           Tests/survey/test_agent_routing_manifest_contracts.py
           Tests/survey/test_fan_cooling_ownership_route.py
@@ -148,6 +155,7 @@ jobs:
           python3 harness/validators/validate-operator-communication-semantics.py
           python3 Tests/survey/test_operator_communication_style_contracts.py
           python3 Tests/survey/test_agent_instruction_factoring_contracts.py
+          python3 Tests/survey/test_prompt_registry_contracts.py
           python3 Tests/survey/test_agent_capability_manifest_contracts.py
           python3 Tests/survey/test_agent_routing_manifest_contracts.py
           python3 Tests/survey/test_fan_cooling_ownership_route.py
