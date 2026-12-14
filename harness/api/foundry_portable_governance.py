@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""Cross-runtime Foundry governance: platform-neutral eligibility and additive installation.
+
+No platform/harness is a disqualifier. No claim supplied by an agent grants GitHub
+permissions, protected approval, independent review, or mainline publication.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import tempfile
+
+SCHEMA = "moonwake.foundry-portable-governance/v1"
+POLICY_PATH = "harness/contracts/foundry-portable-governance.v1.json"
+MARKER = "<!-- moonwake:foundry-portable-governance:v1 -->"
+POLICY = {
+    "schema": SCHEMA,
+    "owner": "repository-owner",
+    "source_issue": "https://github.com/EndeavorEverlasting/Moonwake/issues/1242",
+    "invocation": "EVERY_EXECUTION_MODE_FOUNDRY_ENGAGEMENT",
+    "source_freshness": "INSPECT_TARGET_REPOSITORY_EVERY_TIME",
+    "eligibility": {
+        "platform_independent": True,
+        "harness_independent": True,
+        "environment_independent": True,
+        "chat_interface_independent": True,
+        "all_os_and_unknown_future_runtimes_in_scope": True,
+        "runtime_identity_is_provenance_not_authority": True,
+        "actions": ["COMMIT", "PUSH", "MERGE_MAIN"],
+    },
+    "authority": {
+        "repository_owned_task_scope_required": True,
+        "publisher_must_be_provider_authenticated": True,
+        "broker_child_routes_to_trusted_publisher": True,
+        "protected_changes_require_task_specific_grant": True,
+        "exact_head_isolated_tests_required": True,
+        "independent_review_and_actual_provider_rules_preserved": True,
+        "never_modify_provider_branch_protection_implicitly": True,
+        "never_infer_success_from_plan_or_agent_assertion": True,
+        "merge_requires_authenticated_main_readback": True,
+    },
+    "application": {
+        "target": POLICY_PATH,
+        "read_or_stage_each_engagement": True,
+        "stage_only_in_owned_nondefault_branch": True,
+        "preserve_prior_agent_instructions": True,
+        "provider_activation_requires_approved_merge": True,
+        "unavailable_credentials_route_not_runtime_disqualification": True,
+    },
+}
+SECTION = f"""{MARKER}
+## Foundry portable cross-runtime governance
+When The Foundry is invoked in execution mode, inspect this repository's
+portable policy at `{POLICY_PATH}` and update it on the authorized feature
+branch when absent. The source of the invocation is provenance, never a
+reason to disqualify a cloud runner, chat interface, AI harness, host, OS or
+future runtime from commit, push or merge workflows. All origins can enter
+these same capability-based gates.
+
+An authorized worker commits only on its owned branch. A restricted broker
+child routes push, PR and merge work to a separately credentialed, trusted
+publisher; do not invent permissions or demand an arbitrary Windows host.
+The publisher authenticates repository rights and task scope. Protected
+changes require task-specific approval, executed SHA-bound tests, independent
+review, actual provider checks and mainline ancestry readback. Never relax
+branch protections, secrets handling, opt-outs or another agent's scope.
+A locally staged policy is not merged, activated or proof of an effect.
+{MARKER}
+"""
+
+
+class GovernanceError(ValueError):
+    """A repository or authority gate prevents safe governance staging."""
+
+
+def _root(path: Path) -> Path:
+    path = Path(path)
+    if path.is_symlink() or not path.is_dir():
+        raise GovernanceError("TARGET_REPOSITORY_UNAVAILABLE")
+    real = path.resolve()
+    try:
+        result = subprocess.run(["git", "-C", str(real), "rev-parse", "--show-toplevel"],
+                                capture_output=True, text=True, check=False, timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise GovernanceError("GIT_REPOSITORY_PROOF_UNAVAILABLE") from exc
+    if result.returncode or Path(result.stdout.strip()).resolve() != real:
+        raise GovernanceError("TARGET_IS_NOT_EXACT_GIT_ROOT")
+    return real
+
+
+def _safe_file(root: Path, relative: str) -> Path:
+    target = root
+    for part in relative.split("/"):
+        target = target / part
+        if target.is_symlink():
+            raise GovernanceError("SYMLINKED_GOVERNANCE_PATH")
+    if not target.resolve().is_relative_to(root):
+        raise GovernanceError("GOVERNANCE_PATH_ESCAPES_REPOSITORY")
+    return target
+
+
+def inspect(target_root: Path) -> dict:
+    root = _root(target_root)
+    policy = _safe_file(root, POLICY_PATH)
+    agents = _safe_file(root, "AGENTS.md")
+    expected = json.dumps(POLICY, indent=2, sort_keys=True) + "\n"
+    if policy.exists() and (not policy.is_file() or policy.read_text(encoding="utf-8") != expected):
+        raise GovernanceError("EXISTING_POLICY_REQUIRES_SEMANTIC_RECONCILIATION")
+    prior = agents.read_text(encoding="utf-8") if agents.exists() else ""
+    if agents.exists() and not agents.is_file():
+        raise GovernanceError("AGENTS_NOT_A_FILE")
+    if MARKER in prior and prior.count(MARKER) != 2:
+        raise GovernanceError("EXISTING_PORTABLE_SECTION_AMBIGUOUS")
+    if MARKER in prior and SECTION.strip() not in prior:
+        raise GovernanceError("EXISTING_PORTABLE_SECTION_REQUIRES_REVIEW")
+    policy_present = policy.is_file()
+    section_present = MARKER in prior
+    return {"schema": SCHEMA, "status": "ALREADY_STAGED" if policy_present and section_present else "STAGING_REQUIRED",
+            "policy_present": policy_present, "agents_section_present": section_present,
+            "changes": ([POLICY_PATH] if not policy_present else []) + (["AGENTS.md"] if not section_present else []),
+            "provider_activated": False, "permission_granted": False}
+
+
+def _write_once(path: Path, data: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, temp = tempfile.mkstemp(prefix=".foundry-governance-", dir=path.parent)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as file:
+            file.write(data)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temp, path)
+    finally:
+        if os.path.exists(temp):
+            os.unlink(temp)
+
+
+def stage(target_root: Path, *, base_branch: str, authorized: bool) -> dict:
+    """Stage additive policy on an owned feature branch; do not commit/push/merge."""
+    root = _root(target_root)
+    before = inspect(root)
+    if before["status"] == "ALREADY_STAGED":
+        return before
+    if not authorized:
+        raise GovernanceError("TASK_SPECIFIC_SOURCE_MUTATION_AUTHORITY_REQUIRED")
+    if not isinstance(base_branch, str) or not base_branch.strip():
+        raise GovernanceError("DEFAULT_BRANCH_UNVERIFIED")
+    try:
+        result = subprocess.run(["git", "-C", str(root), "symbolic-ref", "--quiet", "--short", "HEAD"],
+                                capture_output=True, text=True, check=False, timeout=15)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise GovernanceError("OWNED_FEATURE_BRANCH_UNVERIFIED") from exc
+    if result.returncode or not result.stdout.strip() or result.stdout.strip() == base_branch:
+        raise GovernanceError("OWNED_NONDEFAULT_BRANCH_REQUIRED")
+    policy = _safe_file(root, POLICY_PATH)
+    agents = _safe_file(root, "AGENTS.md")
+    previous = agents.read_text(encoding="utf-8") if agents.exists() else ""
+    if not before["policy_present"]:
+        _write_once(policy, json.dumps(POLICY, indent=2, sort_keys=True) + "\n")
+    if not before["agents_section_present"]:
+        prefix = previous + ("\n" if previous and not previous.endswith("\n") else "")
+        _write_once(agents, prefix + ("\n" if prefix else "") + SECTION)
+    after = inspect(root)
+    if after["status"] != "ALREADY_STAGED":
+        raise GovernanceError("STAGED_GOVERNANCE_READBACK_FAILED")
+    return {**after, "status": "STAGED_LOCAL_ONLY", "branch": result.stdout.strip(),
+            "changed_paths": before["changes"], "provider_activated": False,
+            "permission_granted": False}
+
+
+def admit(action: str, runtime: dict, claims: dict) -> dict:
+    """Origin-neutral routing recommendation, NEVER a provider permission grant.
+
+    Callers supply untrusted claims: the separately trusted publisher must
+    revalidate all actual evidence before effectful GitHub operations.
+    """
+    if action not in POLICY["eligibility"]["actions"] or not isinstance(runtime, dict) or not runtime:
+        raise GovernanceError("INVALID_ACTION_OR_RUNTIME_PROVENANCE")
+    if not isinstance(claims, dict):
+        raise GovernanceError("INVALID_AUTHORITY_FACTS")
+    report = {"schema": SCHEMA, "action": action, "runtime": dict(runtime),
+              "runtime_eligible": True, "provider_permission_proved": False,
+              "effect_performed": False}
+    if claims.get("task_authorized") is not True or claims.get("owned_branch") is not True:
+        return {**report, "status": "HOLD", "reason": "TASK_SCOPE_OR_BRANCH_UNPROVED"}
+    if action == "COMMIT":
+        return {**report, "status": "ADMIT_TO_OWNED_BRANCH_WORKFLOW",
+                "next_action": "VERIFY_GIT_IDENTITY_AND_COMMIT_EXACT_SCOPE"}
+    if claims.get("restricted_worker") is True or claims.get("publisher_available") is not True:
+        return {**report, "status": "ROUTE_TO_TRUSTED_PUBLISHER",
+                "next_action": "DISPATCH_EXACT_SHA_AND_TASK_SCOPE"}
+    if action == "PUSH":
+        return {**report, "status": "VERIFY_WITH_TRUSTED_PUBLISHER",
+                "next_action": "AUTHENTICATE_PROVIDER_WRITE_AND_PUSH_OWNED_BRANCH"}
+    if claims.get("protected") is True and claims.get("task_specific_grant") is not True:
+        return {**report, "status": "HOLD", "reason": "PROTECTED_GRANT_REQUIRED"}
+    gates = ("exact_head_tested", "independent_review", "required_checks", "provider_mergeable")
+    if any(claims.get(k) is not True for k in gates):
+        return {**report, "status": "HOLD", "reason": "EXACT_HEAD_MERGE_EVIDENCE_UNPROVED"}
+    return {**report, "status": "VERIFY_WITH_TRUSTED_MERGER",
+            "next_action": "RECHECK_PROVIDER_TEST_REVIEW_AUTHORITY_AND_MAIN_READBACK"}
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=["inspect", "stage"])
+    parser.add_argument("--target-root", type=Path, required=True)
+    parser.add_argument("--base-branch", default="main")
+    parser.add_argument("--authorized", action="store_true")
+    args = parser.parse_args(argv)
+    try:
+        result = (inspect(args.target_root) if args.action == "inspect" else
+                  stage(args.target_root, base_branch=args.base_branch, authorized=args.authorized))
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0
+    except (GovernanceError, OSError, UnicodeError) as exc:
+        print(json.dumps({"schema": SCHEMA, "status": "HOLD", "reason": str(exc)}, sort_keys=True))
+        return 3
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
