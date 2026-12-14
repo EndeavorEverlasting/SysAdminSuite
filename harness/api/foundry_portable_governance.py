@@ -356,10 +356,23 @@ def admit(action: str, runtime: dict, claims: dict) -> dict:
                 "next_action": "AUTHENTICATE_PROVIDER_WRITE_AND_PUSH_OWNED_BRANCH"}
     if claims.get("protected") is True and claims.get("task_specific_grant") is not True:
         return {**report, "status": "HOLD", "reason": "PROTECTED_GRANT_REQUIRED"}
-    gates = ("exact_head_tested", "independent_review", "required_checks", "provider_mergeable")
-    if any(claims.get(k) is not True for k in gates):
+    # v2.5: the review requirement is governed by actual protected/routine
+    # policy, not a universal invented APPROVED requirement. Deferred review
+    # is never a substitute for protected-path independent approval and never
+    # derives from the actor's runtime or GitHub mergeable flag.
+    primary = ("exact_head_tested", "required_checks", "provider_mergeable")
+    if any(claims.get(k) is not True for k in primary):
         return {**report, "status": "HOLD", "reason": "EXACT_HEAD_MERGE_EVIDENCE_UNPROVED"}
+    approved = claims.get("independent_review") is True
+    deferred = (claims.get("protected") is False
+                and claims.get("trusted_main_policy_verified") is True
+                and claims.get("routine_fallback_qualified") is True
+                and claims.get("changes_requested") is False
+                and claims.get("unresolved_review_findings") is False)
+    if not (approved or deferred):
+        return {**report, "status": "HOLD", "reason": "REVIEW_POLICY_EVIDENCE_UNPROVED"}
     return {**report, "status": "VERIFY_WITH_TRUSTED_MERGER",
+            "review_disposition": "APPROVED" if approved else "REVIEW_DEFERRED_NOT_APPROVED",
             "next_action": "RECHECK_PROVIDER_TEST_REVIEW_AUTHORITY_AND_MAIN_READBACK"}
 
 
