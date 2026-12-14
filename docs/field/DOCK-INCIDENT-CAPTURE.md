@@ -1,6 +1,6 @@
 # Capture a Windows dock incident
 
-Use this path for a Lenovo dock LED turning off, alternating monitors, USB or Ethernet interruptions, or possible Bluetooth fallout during the same incident. Start on the affected Windows host in the signed-in user's session. Keep a working input path independent of the dock if available.
+Use this path for a Lenovo dock LED turning off, alternating monitors, USB or Ethernet interruptions, a Windows **USB device not recognized** notification, an apparent driver reset/reconfiguration, or possible Bluetooth fallout during the same incident. Start on the affected Windows host in the signed-in user's session. Keep a working input path independent of the dock if available.
 
 For a past incident or a request for native verification, assign the [local Windows investigation handoff](../handoff/dock-incident-windows-live-certification.md). It specifies the evidence the agent must collect and return.
 
@@ -13,6 +13,8 @@ For an earlier incident, provide both timestamps with an offset. The end time is
 ```cmd
 Capture-DockIncident.cmd -Start "2026-01-15T13:00:00-05:00" -End "2026-01-15T13:03:00-05:00" -Observation "Dock power-button LED went white to off as external monitors alternated. Ethernet still passed traffic. Bluetooth mouse function was not checked."
 ```
+
+Record whether the incident was a Windows notification, an observed connection loss, a device enumeration failure, a driver-install notice, or only a vendor-software indication. A Lenovo-branded notification is not proof that Lenovo installed a driver. Correlate the requested minute with SetupAPI, PnP, Windows Update and available application events; retain individual source coverage. Check Lenovo Vantage/Commercial Vantage update history or scheduled-task history read-only *only if present*, before proposing any change to automatic updates. Preserve the working mouse, Bluetooth services, driver packages and scheduled tasks until a separately approved remediation is justified.
 
 Record which LED changed, how the dock connects to the PC, and which displays, USB devices, network, charging and Bluetooth input or audio actually worked. Keep unknowns explicit. Use `-DockType` for the type on the physical label and `-DockFirmwareVersion` for a verified model-specific version. These fields store operator-provided evidence. The launcher requires ordinary Internet access to verify the checkout and performs no automatic network switch. If the incident prevents Git access, note the time and preserve relevant Windows event logs locally before changing anything. The historical capture can be run when Git access returns. It writes to `%LOCALAPPDATA%\SysAdminSuite\Evidence\Dock`. Keep the JSON local and share only reviewed, sanitized findings.
 
