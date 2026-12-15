@@ -55,7 +55,7 @@ public static class SasBluetoothPairing
             watcher = DeviceInformation.CreateWatcher(
                 "(" + ProtocolProperty + ":=\"{" + ClassicProtocol + "}\" OR "
                     + ProtocolProperty + ":=\"{" + LowEnergyProtocol + "}\")",
-                new[] { ProtocolProperty, ConnectedProperty, PresentProperty },
+                new[] { ProtocolProperty, ConnectedProperty, PresentProperty, "System.Devices.Aep.DeviceAddress" },
                 DeviceInformationKind.AssociationEndpoint);
             watcher.Added += (sender, device) => { lock (devices) devices[device.Id] = device; };
             watcher.Updated += (sender, update) =>
@@ -185,7 +185,7 @@ public static class SasBluetoothPairing
         return Pair(null, id, true);
     }
 
-    private static async Task<string> Pair(string exactName, string exactId, bool requirePresent)
+    private static async Task<string> Pair(string exactName, string exactId, bool requirePresent, string expectedAddress = null)
     {
         using (var watch = new BluetoothWatch())
         {
@@ -195,6 +195,7 @@ public static class SasBluetoothPairing
                 var matches = watch.Read(devices => devices.Where(d =>
                     (exactName == null || d.Name == exactName)
                     && (String.IsNullOrEmpty(exactId) || MatchesId(d, exactId))
+                    && (expectedAddress == null || HasExactClassicAddress(d, expectedAddress))
                     && (!requirePresent || ReadFlag(d, PresentProperty) == true)).ToArray());
                 if (matches.Length > 1) return "AMBIGUOUS_NAME_USE_WINDOWS_UI";
                 // The same ID must remain the sole match for about three seconds.
@@ -223,5 +224,129 @@ public static class SasBluetoothPairing
             }
             return "TARGET_NOT_DISCOVERED";
         }
+    }
+
+    // Separate complete-repair primitives. No authorization is inferred by
+    // exposing these methods; only the interactive, scoped host cert runner
+    // may dispatch them after its independent approval/baseline gates.
+    public sealed class ExactClassicCandidate
+    {
+        public string DeviceId { get; set; }
+        public string Name { get; set; }
+        public string Address { get; set; }
+        public bool Paired { get; set; }
+        public bool? Present { get; set; }
+        public bool CanPair { get; set; }
+    }
+
+    private const string DeviceAddressProperty = "System.Devices.Aep.DeviceAddress";
+
+    private static string CanonicalAddress(string raw)
+    {
+        if (String.IsNullOrWhiteSpace(raw) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(raw,
+                @"\A(?:[0-9A-Fa-f]{12}|(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}|(?:[0-9A-Fa-f]{2}-){5}[0-9A-Fa-f]{2})\z"))
+            return null;
+        return raw.Replace(":", "").Replace("-", "").ToUpperInvariant();
+    }
+
+    private static bool HasExactClassicAddress(DeviceInformation d, string expected)
+    {
+        object value;
+        return IsProtocol(d, ClassicProtocol) &&
+            d.Properties.TryGetValue(DeviceAddressProperty, out value) &&
+            String.Equals(CanonicalAddress(Convert.ToString(value)),
+                CanonicalAddress(expected), StringComparison.Ordinal);
+    }
+
+    private static ExactClassicCandidate ToExactCandidate(DeviceInformation d)
+    {
+        object raw;
+        d.Properties.TryGetValue(DeviceAddressProperty, out raw);
+        return new ExactClassicCandidate { DeviceId = d.Id, Name = d.Name,
+            Address = CanonicalAddress(Convert.ToString(raw)),
+            Paired = d.Pairing.IsPaired, Present = ReadFlag(d, PresentProperty),
+            CanPair = d.Pairing.CanPair };
+    }
+
+    public static async Task<ExactClassicCandidate> InspectExactClassic(
+        string exactName, string expectedId, string expectedAddress)
+    {
+        if (String.IsNullOrWhiteSpace(exactName) ||
+            CanonicalAddress(expectedAddress) == null)
+            throw new ArgumentException("EXACT_CLASSIC_IDENTITY_REQUIRED");
+        using (var watch = new BluetoothWatch())
+        {
+            await Task.Delay(4000);
+            return watch.Read(devices =>
+            {
+                var matches = devices.Where(d => d.Name == exactName &&
+                    HasExactClassicAddress(d, expectedAddress) &&
+                    (String.IsNullOrEmpty(expectedId) || MatchesId(d, expectedId)))
+                    .ToArray();
+                if (matches.Length > 1)
+                    throw new InvalidOperationException("AMBIGUOUS_CLASSIC_TARGET");
+                return matches.Length == 1 ? ToExactCandidate(matches[0]) : null;
+            });
+        }
+    }
+
+    public static async Task<string> UnpairExactClassic(
+        string exactName, string exactId, string expectedAddress)
+    {
+        if (String.IsNullOrWhiteSpace(exactId) ||
+            CanonicalAddress(expectedAddress) == null)
+            throw new ArgumentException("BOUND_EXACT_TARGET_REQUIRED");
+        using (var watch = new BluetoothWatch())
+        {
+            await Task.Delay(4000);
+            var matches = watch.Read(devices => devices.Where(d =>
+                d.Name == exactName && MatchesId(d, exactId) &&
+                HasExactClassicAddress(d, expectedAddress)).ToArray());
+            if (matches.Length != 1) return "EXACT_TARGET_NOT_UNIQUE_OR_MISSING";
+            if (!matches[0].Pairing.IsPaired) return "ALREADY_UNPAIRED_NOT_CERTIFIED";
+            try
+            {
+                var result = await WaitFor(matches[0].Pairing.UnpairAsync(), 30000);
+                return "UNPAIR_RESULT=" + result.Status;
+            }
+            catch (TimeoutException)
+            {
+                return "UNPAIR_TIMEOUT_EFFECT_UNKNOWN";
+            }
+        }
+    }
+
+    public static async Task<ExactClassicCandidate> DiscoverFreshExactClassic(
+        string exactName, string expectedAddress)
+    {
+        if (String.IsNullOrWhiteSpace(exactName) ||
+            CanonicalAddress(expectedAddress) == null)
+            throw new ArgumentException("EXACT_CLASSIC_IDENTITY_REQUIRED");
+        using (var watch = new BluetoothWatch())
+        {
+            var stable = new StableMatchWindow();
+            for (int i = 0; i < 80; i++)
+            {
+                var matches = watch.Read(devices => devices.Where(d =>
+                    d.Name == exactName && HasExactClassicAddress(d, expectedAddress) &&
+                    ReadFlag(d, PresentProperty) == true && !d.Pairing.IsPaired).ToArray());
+                if (matches.Length > 1)
+                    throw new InvalidOperationException("AMBIGUOUS_CLASSIC_DISCOVERY");
+                if (stable.Observe(matches.Select(d => d.Id).ToArray()))
+                    return ToExactCandidate(matches[0]);
+                await Task.Delay(250);
+            }
+            return null;
+        }
+    }
+
+    public static Task<string> PairFreshExactClassic(
+        string exactName, string exactId, string expectedAddress)
+    {
+        if (String.IsNullOrWhiteSpace(exactName) || String.IsNullOrWhiteSpace(exactId) ||
+            CanonicalAddress(expectedAddress) == null)
+            throw new ArgumentException("BOUND_EXACT_TARGET_REQUIRED");
+        return Pair(exactName, exactId, true, expectedAddress);
     }
 }
