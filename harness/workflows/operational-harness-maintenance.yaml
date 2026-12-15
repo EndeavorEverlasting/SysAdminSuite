@@ -31,6 +31,7 @@ stages:
       - read harness/api/harness-validator-registry.json
       - read harness/api/harness-artifact-registry.json
       - read harness/api/harness-outcome-registry.json
+      - on recurring or interrupted work, recover existing private SAS finding events and prior action outcomes before proposing a repeated step
       - read harness/api/deployment-state-registry.json
       - inspect existing validators, hooks, skills, reports, desired-state contracts, and artifact contracts
     stop_conditions:
@@ -41,6 +42,7 @@ stages:
     order: 2
     actions:
       - choose the smallest existing skill and workflow that match the task
+      - use docs/plans/repository-wide-incident-continuity-20261209.plan.md and harness/api/sas_attempt_admission.py for cross-domain replay admission before recommending a repeated operational action
       - use harness/skills/harness-maintenance/SKILL.md for harness-infrastructure-owned work
       - use harness/skills/outcome-driven-execution/SKILL.md when intermediate tests, fixtures, transport certs, or dry runs could otherwise become artificial endpoints
       - use harness/skills/cybernet-autologon-deployment-state/SKILL.md when AutoLogon/Cybernet desired-state routing is implicated
@@ -57,6 +59,7 @@ stages:
       - encode every canonical command with an outcome contract so a green validator or dry run cannot silently become completion
       - encode deployment-oriented field intent as desired states tied to current product truth and critical artifacts so live-cert or test cannot substitute for application
       - preserve already-proven workstation state rather than teaching agents to reinstall software without need
+      - reject rejected actions unconditionally; reject previously exhausted, unavailable or successful actions unless proven changed preconditions justify a new read-only attempt; replay admission never grants host mutation
 
   - id: validate
     order: 4
@@ -65,6 +68,7 @@ stages:
       - python harness/validators/validate-outcome-contracts.py
       - python harness/validators/validate-deployment-state-contracts.py
       - python Tests/survey/test_operational_harness_completeness_contracts.py
+      - python Tests/survey/test_sas_attempt_admission.py when finding continuity or replay admission changes
       - python scripts/check-repo-text-policy.py --cached
       - python Tests/survey/test_local_harness_contracts.py
       - bash tests/survey/run_offline_survey_tests.sh
@@ -113,6 +117,8 @@ outputs:
     - harness/api/harness-validator-registry.json
     - harness/api/harness-artifact-registry.json
     - harness/api/harness-outcome-registry.json
+    - harness/api/sas_attempt_admission.py
+    - docs/plans/repository-wide-incident-continuity-20261209.plan.md
     - harness/api/deployment-state-registry.json
     - harness/workflows/fresh-agent-intake.yaml
     - harness/workflows/outcome-driven-execution.yaml

@@ -63,6 +63,7 @@ stages:
       - read harness/api/harness-validator-registry.json for proof selection
       - read harness/api/harness-artifact-registry.json before producing or moving artifacts
       - read harness/api/harness-outcome-registry.json before treating any validator, dry run, plan, build, deploy, or runtime command as terminal
+      - for interrupted or recurring work, recover matching private sas-finding-event/v1 receipts through docs/SAS_FINDING_CONTINUITY.md before selecting another action; lack of a captured event is unknown history, not a clean slate
       - read harness/api/operator-execution-route-registry.json before converting a selected command into operator instructions or repo-relative execution
       - read harness/api/terminal-evidence-survival-registry.json before executing or recovering a registered terminal-sensitive field command
       - for any printer-mapping request, read harness/api/printer-mapping-use-case-registry.json before selecting a launcher, engine, mapping mechanism, or proof policy
@@ -81,6 +82,7 @@ stages:
       - for AutoLogon/Cybernet test, live-cert, deployment, or runtime-proof work, load harness/skills/cybernet-autologon-deployment-state/SKILL.md after the normal P00 route is selected
       - for a vanished, closed, crashed, interrupted, or terminal-sensitive registered field command, load harness/skills/terminal-evidence-survival/SKILL.md before choosing the operator entrypoint
       - resolve desired product/runtime state before interpreting test, live cert, deploy, or runtime-proof wording
+      - for recurring or interrupted actions, load docs/plans/repository-wide-incident-continuity-20261209.plan.md and select the existing harness/api/sas_attempt_admission.py read-only replay gate before issuing a repeat instruction
       - fail closed to .claude/skills/repository-sprint/SKILL.md when routing is unknown or conflicting
       - declare repo, branch, lane, mission, owned scope, forbidden scope, artifacts, validators, requested goal, desired state when applicable, and proof ceiling before writing
 
@@ -88,6 +90,8 @@ stages:
     order: 4
     actions:
       - use the canonical command or workflow instead of reconstructing implementation details
+      - for recurring actions, run the repository-wide sas_attempt_admission.py reader on an exact private action and current material precondition digest; refuse replay of rejected actions unconditionally; refuse exhausted, previously successful, unavailable or blocked paths without new observed changed conditions
+      - if incident history is missing or invalid, recover existing private receipts and do not demand already supplied operator steps again; an admission pass only selects a read-only action and does not grant mutation authorization
       - reuse existing maps, registries, schemas, validators, hooks, and skills before creating new authorities
       - keep product mutation outside harness-only sprints
       - keep live or operator-local evidence under ignored output roots
@@ -123,6 +127,7 @@ stages:
     order: 5
     actions:
       - python harness/validators/validate-harness-registries.py
+      - python Tests/survey/test_sas_attempt_admission.py when recurring-agent routing, finding continuity, attempts or evidence replay are changed
       - python harness/validators/validate-repository-freshness-contracts.py
       - python harness/validators/validate-canonical-path-contracts.py
       - python Tests/survey/test_canonical_path_harness_completeness.py
@@ -163,6 +168,7 @@ stages:
       - for any operator-command handoff, report starting network posture captured before freshness, the InternetSync freshness transition/return disposition, separate production/runtime currentness when applicable, product intent, product transition/manual gate, and final restore/return disposition in addition to command outcome
       - name changed files and exact validation results
       - report commit SHA, push state, PR state, skipped checks, gaps, risks, and proof ceiling
+      - on recurring work report which previous actions are exhausted, which new candidate passed replay admission, and what independent authorization or host acceptance remains
       - use tools/New-SasSprintCapsule.ps1 for compressed next-agent transfer when needed
       - provide one exact next command only when a real unproven gate remains
       - when that next command is repository-owned, repository-relative, or has a registered operator front door, route it through harness/skills/operator-command-handoff/SKILL.md; do not emit a bare product command or separate prerequisite snippets
@@ -173,6 +179,10 @@ stages:
 outputs:
   tracked_authorities:
     - CODEBASE_MAP.md
+    - docs/plans/repository-wide-incident-continuity-20261209.plan.md
+    - docs/SAS_FINDING_CONTINUITY.md
+    - harness/api/sas_finding_ingest.py
+    - harness/api/sas_attempt_admission.py
     - harness/api/operational-harness-manifest.json
     - harness/api/canonical-path-registry.json
     - schemas/harness/canonical-path-registry.schema.json

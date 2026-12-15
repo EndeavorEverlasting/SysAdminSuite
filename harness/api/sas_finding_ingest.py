@@ -7,6 +7,7 @@ It does not access Git, Drive, a target machine, or any network service.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import hashlib
 import json
 import os
@@ -36,6 +37,18 @@ PATTERNS = {
     "other": "Review evidence before promoting a reusable generalization.",
 }
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def _typed_measurement_validator():
+    source = ROOT / "harness/api/sas_attempt_types.py"
+    spec = importlib.util.spec_from_file_location("sas_attempt_types", source)
+    if spec is None or spec.loader is None:
+        raise RuntimeError("TYPED_MEASUREMENT_VALIDATOR_UNAVAILABLE")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module.validate_measurements
+
+
 
 
 class AdmissionError(ValueError):
@@ -99,6 +112,11 @@ def validate(event: Any) -> dict[str, Any]:
         raise AdmissionError("finding.details must be a bounded string")
     if "measurements" in finding and (not isinstance(finding["measurements"], dict) or len(_canonical(finding["measurements"])) > 20000):
         raise AdmissionError("finding.measurements must be a bounded object")
+    if "measurements" in finding:
+        try:
+            _typed_measurement_validator()(finding["measurements"])
+        except (ValueError, OSError, RuntimeError) as exc:
+            raise AdmissionError("INVALID_TYPED_MEASUREMENTS") from exc
     if len(_canonical(event)) > 48000:
         raise AdmissionError("event size exceeds limit")
     return event
@@ -180,7 +198,7 @@ def main(argv: list[str] | None = None) -> int:
             raise AdmissionError("event size exceeds limit")
         event = json.loads(raw)
         result = ingest(event, _root(args.output_root))
-    except (AdmissionError, OSError, ValueError, UnicodeError) as exc:
+    except (AdmissionError, OSError, ValueError, UnicodeError, RecursionError) as exc:
         # Do not echo raw input, private data or file paths in errors.
         label = "CONFLICT" if "CONFLICT" in str(exc) else "EVENT_BUSY" if "EVENT_BUSY" in str(exc) else "ADMISSION_REJECTED"
         print(json.dumps({"admission_state": label, "external_push_performed": False}))

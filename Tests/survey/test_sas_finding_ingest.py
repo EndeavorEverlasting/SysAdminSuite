@@ -118,6 +118,33 @@ class FindingIngestTests(unittest.TestCase):
         self.assertEqual(run.returncode, 2)
         self.assertNotIn("SECRET", run.stdout + run.stderr)
 
+    def test_malformed_typed_attempt_is_rejected_before_a_receipt_is_written(self):
+        for measurements in (
+            {"attempt_v1": {}},
+            {"attempt_v1": {"schema_version": "sas-attempt-evidence/v1",
+                            "incident_id": "incident.0001",
+                            "action_id": "scan.bluetooth",
+                            "preconditions_sha256": "a" * 64,
+                            "outcome": "UNDEFINED"}},
+            {"precondition_v1": {"incident_id": "incident.0001"}},
+        ):
+            with self.subTest(measurements=measurements):
+                item = sample()
+                item["finding"]["measurements"] = measurements
+                with self.assertRaisesRegex(mod.AdmissionError, "INVALID_TYPED_MEASUREMENTS"):
+                    mod.ingest(item, self.root)
+                self.assertFalse((self.root / "private" / (item["event_id"] + ".json")).exists())
+                self.assertFalse((self.root / "receipts" / (item["event_id"] + ".json")).exists())
+
+    def test_deeply_nested_private_input_fails_closed_without_traceback(self):
+        data = "[" * 1200 + "]" * 1200
+        run = subprocess.run([sys.executable, str(MODULE), "--input", "-",
+                              "--output-root", str(self.root)],
+                             input=data, text=True, capture_output=True)
+        self.assertEqual(run.returncode, 2)
+        self.assertEqual(json.loads(run.stdout)["admission_state"], "ADMISSION_REJECTED")
+        self.assertNotIn("Traceback", run.stderr)
+
     def test_schema_validates_synthetic_event(self):
         schema = json.loads((ROOT / "schemas" / "harness" / "sas-finding-event.schema.json").read_text())
         self.assertEqual(set(schema["required"]), mod.REQUIRED)
