@@ -1,0 +1,33 @@
+name: Bluetooth Eighth Gear portable case adapter
+
+on:
+  pull_request:
+    paths:
+      - "harness/api/sas_bluetooth_dispatch_adapter.py"
+      - "Tests/survey/test_bluetooth_dispatch_adapter.py"
+      - "docs/field/BLUETOOTH-EIGHTH-CASE-DISPATCH.md"
+      - ".github/workflows/bluetooth-eighth-dispatch.yml"
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  native-source-adapter:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Native issue ownership, replay, and read-only dispatch regression tests
+        run: python -m unittest discover -s Tests/survey -p test_bluetooth_dispatch_adapter.py -v
