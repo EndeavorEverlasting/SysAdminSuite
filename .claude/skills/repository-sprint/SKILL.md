@@ -28,6 +28,19 @@ For sealed `C:\SASAL` execution, pull-latest/currentness proof belongs to the ca
 8. Validate, review the diff, commit, push, and open/update the PR when the environment allows.
 9. Report exact Git state and proof level. If one next command is still required and it is SysAdminSuite-owned, route it through `harness/skills/operator-command-handoff/SKILL.md` before emitting it; otherwise report the exact external/user-only gate.
 
+## Default-authorized Git convergence
+
+For a declared operator-authorized repository lane, treat ordinary in-scope
+commit, push, PR creation, and eligible merge as granted Git workflow actions;
+do not ask for a new manual click per step merely because a harness is running
+on another OS. Normalize current provider, CI, independent-review, scope,
+dependency and applicable E2E evidence using
+[`docs/GIT_ADMISSION.md`](../../../docs/GIT_ADMISSION.md) and the
+portable `harness/api/sas_git_admission.py` decision surface. A decision
+does not replace fresh provider verification or carry out a merge. Repair HOLD
+reasons; when eligible, use expected-head merge, then read back main.
+Preserve branch rules, unrelated work, secrets, live-target and production gates.
+
 ## Guardrails
 
 - Floor before furniture: repair unsafe repository state before feature work.

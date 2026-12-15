@@ -16,7 +16,7 @@ Triggers route work only. They never authorize network activity, target mutation
 - **Bounded sprints with declared scope:** every writing sprint declares its lane, mission, owned scope, forbidden scope, artifacts, validation, and proof ceiling.
 - **One writer per branch:** parallel agents use isolated branches or worktrees and do not make competing writes.
 - **Reuse before replacing:** search for canonical authorities, helpers, scripts, schemas, validators, and naming patterns before inventing.
-- **No completion without proof or convergence:** plans, acknowledgments, summaries, generated text, unexecuted commands, a merely green branch, and an unmerged mergeable PR are not completion when authorized integration into the current default branch remains safe.
+- **No completion without proof or convergence:** plans, acknowledgments, summaries, generated text, unexecuted commands, a merely green branch, and an unmerged mergeable PR are not completion when authorized integration into the current default branch remains safe. **Default-granted scoped Git lifecycle:** in-scope commits and pushes do not need per-harness reapproval; merge convergence uses `docs/GIT_ADMISSION.md` and `harness/api/sas_git_admission.py` with fresh exact-head review/CI. No force-push, live-target mutation, branch-rule bypass or self-approval.
 ## Instruction precedence
 When instructions conflict, use this order:
 1. Platform, security, legal, and repo-owner instructions.

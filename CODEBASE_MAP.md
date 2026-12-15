@@ -29,6 +29,7 @@ Use this map to load only the files needed for a task.
 - [Kronos clock batch field guide](docs/field/KRONOS-CLOCK-BATCH.md) defines inputs, report states and private output locations. The collector also supports the existing probe and saved-inventory modes.
 
 ## Agent instruction architecture
+- Cross-platform Git authority, deterministic admission, and exact-head merge convergence: `docs/GIT_ADMISSION.md`, `harness/api/sas_git_admission.py`, `Tests/survey/test_sas_git_admission.py`, and `.github/workflows/git-admission-contracts.yml`; caller-reported eligibility never implies actual provider merge, independent review, or Windows live certification.
 
 - `AGENTS.md` — compact universal invariants and task-to-skill router; keep detailed procedures out of this file.
 - `CLAUDE.md` — progressive-disclosure front door for Claude-compatible agents.
