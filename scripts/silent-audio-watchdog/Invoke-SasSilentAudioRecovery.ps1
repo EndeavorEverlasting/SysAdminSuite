@@ -69,12 +69,23 @@ function Get-Snapshot([string]$Label, [bool]$Tone) {
     # Passive only: no SoundPlayer, microphone capture, or audio meter test stream.
     # #607 owns a qualified loopback probe; an idle window alone is not permission.
     $inspect = $null
-    try { $inspect = & (Join-Path $PSScriptRoot 'Get-SasBluetoothAudioPath.ps1') -OutputRoot $run -EventMinutes 10 | ConvertFrom-Json } catch {}
+    $defaultTarget = $null
+    try {
+        $inspect = & (Join-Path $PSScriptRoot 'Get-SasBluetoothAudioPath.ps1') -OutputRoot $run -EventMinutes 10 | ConvertFrom-Json
+        if($ctx.Status -eq 'OK' -and $inspect.Status -eq 'CAPTURED_PRIVATE' -and $inspect.Evidence) {
+            $observed = Get-Content -LiteralPath $inspect.Evidence -Raw | ConvertFrom-Json
+            $role = @($observed.default_output_roles | Where-Object { $_.Role -eq 'Multimedia' -and -not $_.Error -and $_.EndpointId })
+            if($role.Count -eq 1) {
+                $renderId = ($role[0].EndpointId -split '\.')[-1].ToLowerInvariant()
+                $defaultTarget = ($ctx.EndpointIds -contains $renderId)
+            }
+        }
+    } catch { $defaultTarget = $null }
     [ordered]@{
         label = $Label; utc = (Get-Date).ToUniversalTime().ToString('o'); tone_probe = $false
         target_status = $ctx.Status; ks_audio_status = $ks
         container = if($ctx.Status -eq 'OK') { $ctx.Container } else { $null }
-        default_render_is_target = $false
+        default_render_is_target = $defaultTarget
         acoustic = [pscustomobject]@{Verdict='PROBE_DEFERRED_PENDING_607'}
         inspect_audio = $inspect
     }
@@ -93,7 +104,7 @@ $receipt = [ordered]@{
     schema = 'sas.bluetooth-silent-audio-recovery/v1'; target = $Target; effect = 'NONE'
     allow_recover = [bool]$AllowRecover; meter_meaning = 'ACOUSTIC_LOOPBACK_VIA_DEFAULT_MICROPHONE'
 }
-$receipt.heartbeat_utc = (Get-Date).ToUniversalTime().ToString('o')
+$receipt.started_utc = (Get-Date).ToUniversalTime().ToString('o')
 $receipt.runtime_commit = $RuntimeCommit
 $before = Get-Snapshot 'before' $ActiveProbe.IsPresent
 # Synthetic silence and unqualified tones cannot authorize a real effect.
@@ -151,7 +162,7 @@ if($decision -eq 'RECONNECT_UNPLUGGED_TARGET') {
             $decision = 'HOLD_TARGET_STATE_CHANGED'
         }
         else {
-            $receipt.effect = 'BLUETOOTH_AUDIO_PROFILE_CONNECT'
+            $receipt.effect = if($steps.connect -eq 'AUDIO_RECONNECT_REQUESTED') { 'BLUETOOTH_AUDIO_PROFILE_CONNECT' } else { 'UNKNOWN_REQUIRES_RECONCILIATION' }
             for($j = 0; $j -lt 30 -and [SasBluetoothAudio]::Run($ctx.Container,'status') -ne 'AUDIO_RENDER_ACTIVE'; $j++) { Start-Sleep -Seconds 1 }
             $steps.active_after_s = $j
             $steps.final_status = [SasBluetoothAudio]::Run($ctx.Container,'status')
@@ -195,6 +206,7 @@ if($receipt.Contains('after')) {
                                                      @($receipt.intervention.endpoint_transitions | Where-Object new_state -eq 1).Count)
     }
 }
+$receipt.heartbeat_utc = (Get-Date).ToUniversalTime().ToString('o')
 if($decision -like 'HOLD_*' -or $decision -in 'NO_ACTION','NOT_TARGET_OUTPUT','INTENTIONALLY_DISCONNECTED','TARGET_NOT_PRESENT','TARGET_AUDIO_NOT_ENUMERATED','UNPLUGGED_DETECTED_DRY_RUN','SILENT_HELD_AFTER_RECENT_RECONNECT' -or ($decision -eq 'RECONNECT_BUDGET_EXHAUSTED' -and -not $firstExhausted)) {
     # Healthy/idle checks overwrite one rolling heartbeat instead of accumulating every interval.
     $file = Join-Path $OutputRoot 'silent-audio-last-check.json'

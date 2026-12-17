@@ -69,5 +69,8 @@ $native = Get-Content (Join-Path $root 'SasBluetoothAudio.cs') -Raw
 Assert-Eq 'gate-before-kernel-effect' $true ($native.IndexOf('string gate = SasAudioMaintenanceGate.Check(holdPaths);') -lt $native.IndexOf('int hr = control.KsProperty'))
 Assert-Eq 'both-endpoint-flows-checked' $true ($native -match 'flow <= 1')
 Assert-Eq 'active-session-is-red-zone' $true ($native -match 'state == 1\) return flow == 0')
+Assert-Eq 'sampled-quiet-dwell' $true ($native -match 'QuietDwellMs = 3000')
+Assert-Eq 'receipt-completion-heartbeat' $true ($src.IndexOf('$receipt.heartbeat_utc =') -gt $src.IndexOf('$receipt.decision ='))
+Assert-Eq 'unknown-route-not-invented' $true ($src -match 'default_render_is_target = \$defaultTarget')
 "RESULT $($total - $fail)/$total"
 if($fail) { exit 1 }

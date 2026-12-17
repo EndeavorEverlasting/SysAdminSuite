@@ -215,7 +215,7 @@ public sealed class SasAudioMaintenanceObservation
 
 public static class SasAudioMaintenanceGate
 {
-    private const long IdleFloorMs = 3000, FreshMs = 500, ConfirmMs = 200;
+    private const long IdleFloorMs = 3000, FreshMs = 500, ConfirmMs = 200, QuietDwellMs = 3000;
     public static long NowMs() { return (long)(Stopwatch.GetTimestamp() * (1000.0 / Stopwatch.Frequency)); }
 
     // Pure non-authorizing predicate: native caller owns target/authority and lock.
@@ -263,9 +263,19 @@ public static class SasAudioMaintenanceGate
             if (first.IdleMs < IdleFloorMs) return "HOLD_OPERATOR_ACTIVE";
             if (beforeWait < first.SampledMs || beforeWait - first.SampledMs > FreshMs)
                 return "HOLD_STALE_AUDIO_OBSERVATION";
-            Thread.Sleep((int)ConfirmMs);
-            var second = Observe();
-            return Decide(first, second, NowMs(), Held(paths));
+            // A quiet snapshot is not an inactivity window. Require a sampled
+            // quiet dwell and invalidate it on any new input, stream or unknown.
+            long quietSince = first.SampledMs;
+            var prior = first;
+            do
+            {
+                Thread.Sleep((int)ConfirmMs);
+                var next = Observe();
+                string disposition = Decide(prior, next, NowMs(), Held(paths));
+                if (disposition != "QUIET_RESUME_CANDIDATE") return disposition;
+                prior = next;
+            } while (prior.SampledMs - quietSince < QuietDwellMs);
+            return "QUIET_RESUME_CANDIDATE";
         }
         catch { return "HOLD_SESSION_OR_AUDIO_UNKNOWN"; }
     }
@@ -369,6 +379,10 @@ public static class SasAudioMaintenanceGate
                     }
                 }
             }
+            // A point-in-time Core Audio enumeration is not a guarantee of
+            // exhaustive stream coverage (including new/exclusive streams).
+            // The caller may use this as a local exclusion only; full native
+            // conformance and protected-session arbitration are separate gates.
             return "QUIET";
         }
         catch { return "UNKNOWN"; }
@@ -382,7 +396,7 @@ public static class SasAudioMaintenanceGate
         }
     }
 
-    private static T Keep<T>(Stack<object> objects, T item)
+    private static T Keep<T>(Stack<object> objects, T item) where T : class
     {
         if (item == null) throw new InvalidOperationException("Missing audio observation interface");
         objects.Push(item); return item;

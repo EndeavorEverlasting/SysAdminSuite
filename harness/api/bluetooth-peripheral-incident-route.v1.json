@@ -236,7 +236,10 @@
       "disruptive_watchdog_bounce": "HELD_PENDING_607_610",
       "active_probe": "HELD_PENDING_607_610",
       "proof": "CANDIDATE_NATIVE_FIXTURES_PENDING_HOST_CERTIFICATION",
-      "shared_broker": "NOT_ESTABLISHED_BY_LOCAL_GUARD"
+      "shared_broker": "NOT_ESTABLISHED_BY_LOCAL_GUARD",
+      "sampled_quiet_dwell_ms": 3000,
+      "observer_limit": "CORE_AUDIO_SNAPSHOT_AND_METER_NOT_EXHAUSTIVE_STREAM_OR_BROKER_PROOF",
+      "activation_gate": "INDEPENDENT_NATIVE_AUDIO_SESSION_COVERAGE_AND_PROTECTED_ACTIVITY_CONFORMANCE_REQUIRED"
     }
   }
 }
