@@ -77,6 +77,20 @@ $before = @{ Devices = @{ Status = 'READ'; Items = @([pscustomobject]@{ Key = 's
 $after = @{ Devices = @{ Status = 'READ'; Items = @([pscustomobject]@{ Key = 'same'; Problem = 'failed' }, [pscustomobject]@{ Key = 'new' }) } }
 $diff = @(Compare-SasDockSnapshot -Before $before -After $after)
 Assert-Dock (($diff[0].Changes.State -join ',') -eq 'APPEARED,DISAPPEARED,CHANGED') 'Baseline comparison reports all three changes'
+
+$oldDock = @{ Devices = @{ Status = 'READ'; Items = @(
+    [pscustomobject]@{ Key = 'USB\VID_0000&PID_0002\fixture'; Name = 'Unknown USB Device'; Status = 'Error'; Parent = 'USB\hub' }
+) } }
+$newDock = @{ Devices = @{ Status = 'READ'; Items = @(
+    [pscustomobject]@{ Key = 'USB\VID_0000&PID_0002\fixture'; Name = 'Unknown USB Device'; Status = 'Error'; Parent = 'USB\hub'; ParentReadState = 'READ'; LocationPaths = @('PCIROOT(0)#USBROOT(0)#USB(2)') }
+) } }
+Assert-Dock ((@(Compare-SasDockSnapshot -Before $oldDock -After $newDock)[0].Changes).Count -eq 0) 'Collector metadata additions cannot manufacture historical device state changes'
+$newDock.Devices.Items[0].Status = 'OK'
+Assert-Dock ((@(Compare-SasDockSnapshot -Before $oldDock -After $newDock)[0].Changes)[0].State -eq 'CHANGED') 'Historical status change still detected despite new collector metadata'
+$newDock.Devices.Items[0].Status = 'Error'
+$newDock.Devices.Items[0].PSObject.Properties.Remove('Parent')
+Assert-Dock ((@(Compare-SasDockSnapshot -Before $oldDock -After $newDock)[0].Changes)[0].State -eq 'NOT_COMPARABLE') 'Missing previously recorded parent property is unknown, never a device mutation'
+
 $after.Devices.Status = 'QUERY_FAILED'
 $diff = @(Compare-SasDockSnapshot -Before $before -After $after)
 Assert-Dock ($diff[0].Status -eq 'NOT_COMPARABLE' -and $diff[0].Changes.Count -eq 0) 'Failed snapshot cannot imply disappearance'
@@ -126,6 +140,78 @@ $badReceiptRejected = $false
 try { $null = Get-SasDockUsbDriverAssessment -Receipt @{ Schema = 'unrelated/v1' } }
 catch { $badReceiptRejected = $true }
 Assert-Dock $badReceiptRejected 'Unrelated receipt schema is rejected rather than attributed'
+
+
+# No unplugging or vendor inference: an anonymous descriptor-failure node is
+# traced through retained PnP parents, siblings and LocationPaths only.
+$topologyNodes = @(
+    [pscustomobject]@{ Key='USB\VID_0000&PID_0002\fault'; Parent='USB\VID_1A40&PID_0101\hub'; Name='Unknown USB Device (Device Descriptor Request Failed)'; Status='Error'; ParentReadState='READ'; LocationPaths=@('PCIROOT(0)#USBROOT(0)#USB(2)') },
+    [pscustomobject]@{ Key='USB\VID_1234&PID_5678\sibling'; Parent='USB\VID_1A40&PID_0101\hub'; Name='Unrelated dock sibling'; Status='OK'; ParentReadState='READ'; LocationPaths=@() },
+    [pscustomobject]@{ Key='USB\VID_1A40&PID_0101\hub'; Parent='USB\VID_17EF&PID_30D5\lenovo'; Name='Terminus hub'; Status='OK'; ParentReadState='READ'; LocationPaths=@() },
+    [pscustomobject]@{ Key='USB\VID_17EF&PID_30D5\lenovo'; Parent=$null; Name='Lenovo hub'; Status='OK'; ParentReadState='READ'; LocationPaths=@() }
+)
+$topology = Get-SasDockUsbTopologyTrace -Devices $topologyNodes
+Assert-Dock ($topology.Schema -eq 'sas-dock-usb-topology-trace/v1' -and
+    $topology.FaultNodes.Count -eq 1 -and
+    $topology.FaultNodes[0].Chain.Count -eq 3 -and
+    $topology.FaultNodes[0].ChainState -eq 'ROOT_REACHED') 'Present and ghost USB parent ancestry follows precise PnP links'
+$duplicateNodes = @(
+    [pscustomobject]@{ Key = 'USB\VID_0000&PID_0002\duplicate'; Parent = $null; ParentReadState = 'UNAVAILABLE'; Name = 'Unknown USB Device'; Status = 'Error'; LocationPaths = @() },
+    [pscustomobject]@{ Key = 'USB\VID_0000&PID_0002\duplicate'; Parent = 'USB\VID_1A40&PID_0101\hub'; ParentReadState = 'READ'; Name = 'Unknown USB Device'; Status = 'Error'; LocationPaths = @('USB(2)') },
+    [pscustomobject]@{ Key = 'USB\VID_1A40&PID_0101\hub'; Parent = $null; ParentReadState = 'READ'; Name = 'Terminus hub'; Status = 'OK'; LocationPaths = @() }
+)
+$dupTrace = Get-SasDockUsbTopologyTrace -Devices $duplicateNodes
+Assert-Dock ($dupTrace.FaultNodes.Count -eq 1 -and $dupTrace.FaultNodes[0].Chain.Count -eq 2 -and
+    $dupTrace.FaultNodes[0].Chain[0].ParentReadState -eq 'READ' -and
+    $dupTrace.FaultNodes[0].Chain[0].Parent -eq 'USB\VID_1A40&PID_0101\hub') 'Duplicate instance chooses complete parent read without mixing observations'
+Assert-Dock ($topology.FaultNodes[0].SiblingKeys -contains 'USB\VID_1234&PID_5678\sibling' -and
+    $topology.FaultNodes[0].Chain[0].LocationPaths[0] -match 'USB\(2\)') 'USB location path and sibling remain passive correlation, not physical label'
+Assert-Dock ($topology.FaultNodes[0].ActualVendorIdentity -eq 'UNREADABLE_DESCRIPTOR' -and
+    $topology.PhysicalPortMapping -eq 'NOT_ESTABLISHED' -and
+    -not $topology.HostModification) 'Placeholder VID_0000 never invents real vendor or grants unplugging'
+$cycle = @( [pscustomobject]@{
+    Key = 'USB\VID_0000&PID_0002\loop'
+    Parent = 'USB\VID_0000&PID_0002\loop'
+    Name = 'Unknown USB Device'
+    Status = 'Error'
+    ParentReadState = 'READ'
+    LocationPaths = @()
+} )
+$cycleTrace = Get-SasDockUsbTopologyTrace -Devices $cycle
+Assert-Dock ($cycleTrace.FaultNodes.Count -eq 1 -and
+    $cycleTrace.FaultNodes[0].ChainState -eq 'CYCLE_DETECTED') 'Self-parent cycle is bounded and reported'
+$missing = @( [pscustomobject]@{
+    Key = 'USB\VID_0000&PID_0002\missing'
+    Parent = 'USB\NOT_CAPTURED'
+    Name = 'Unknown USB Device'
+    Status = 'Error'
+    ParentReadState = 'READ'
+    LocationPaths = @()
+} )
+Assert-Dock ((Get-SasDockUsbTopologyTrace -Devices $missing).FaultNodes[0].ChainState -eq
+    'PARENT_NOT_IN_SNAPSHOT') 'Absent hub parent is a coverage gap, not a fabricated path'
+Assert-Dock ((Get-SasDockUsbTopologyTrace -Devices @()).FaultNodes.Count -eq 0) 'No visible fault nodes does not fabricate physical USB failure'
+$propertyUnknown = @( [pscustomobject]@{
+    Key = 'USB\VID_0000&PID_0002\unknown'
+    Parent = $null
+    ParentReadState = 'UNAVAILABLE'
+    Name = 'Unknown USB Device'
+    Status = 'Error'
+    LocationPaths = @()
+} )
+Assert-Dock ((Get-SasDockUsbTopologyTrace -Devices $propertyUnknown).FaultNodes[0].ChainState -eq
+    'PARENT_PROPERTY_UNAVAILABLE') 'Failed parent property lookup cannot masquerade as confirmed root'
+$propertyKnownRoot = @( [pscustomobject]@{
+    Key = 'USB\VID_0000&PID_0002\root'
+    Parent = $null
+    ParentReadState = 'READ'
+    Name = 'Unknown USB Device'
+    Status = 'Error'
+    LocationPaths = @()
+} )
+Assert-Dock ((Get-SasDockUsbTopologyTrace -Devices $propertyKnownRoot).FaultNodes[0].ChainState -eq
+    'ROOT_REACHED') 'Confirmed null parent remains a root only when property read succeeded'
+
 
 $temp = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString('N'))
 try {

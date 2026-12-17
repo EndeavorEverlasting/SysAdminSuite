@@ -161,6 +161,24 @@ function Get-SasDockSnapshotSection {
     }
 }
 
+# Compare previously observed state, not properties added by a newer collector.
+# Missing old fields are uncomparable; novel location/read metadata is not a device change.
+function Test-SasDockHistoricalStateChange {
+    param($Old, $New)
+
+    if ($Old -is [System.Collections.IDictionary]) { $Old = [pscustomobject]$Old }
+    if ($New -is [System.Collections.IDictionary]) { $New = [pscustomobject]$New }
+    foreach ($property in @($Old.PSObject.Properties)) {
+        if ($property.Name -in @('LocationPaths', 'ParentReadState')) { continue }
+        $current = $New.PSObject.Properties[$property.Name]
+        if ($null -eq $current) { return 'NOT_COMPARABLE' }
+        $beforeJson = ConvertTo-Json -InputObject $property.Value -Depth 12 -Compress
+        $afterJson = ConvertTo-Json -InputObject $current.Value -Depth 12 -Compress
+        if ($beforeJson -cne $afterJson) { return 'CHANGED' }
+    }
+    return 'UNCHANGED'
+}
+
 function Compare-SasDockSnapshot {
     param($Before, $After)
 
@@ -178,8 +196,10 @@ function Compare-SasDockSnapshot {
         $changes = foreach ($key in (@($old.Keys) + @($new.Keys) | Sort-Object -Unique)) {
             if (-not $old.ContainsKey($key)) { $state = 'APPEARED' }
             elseif (-not $new.ContainsKey($key)) { $state = 'DISAPPEARED' }
-            elseif (($old[$key] | ConvertTo-Json -Compress) -cne ($new[$key] | ConvertTo-Json -Compress)) { $state = 'CHANGED' }
-            else { continue }
+            else {
+                $state = Test-SasDockHistoricalStateChange -Old $old[$key] -New $new[$key]
+                if ($state -eq 'UNCHANGED') { continue }
+            }
             [pscustomobject]@{ Key = $key; State = $state; Before = $old[$key]; After = $new[$key] }
         }
         [pscustomobject]@{ Section = $area; Status = 'COMPARED'; Changes = @($changes) }
@@ -285,4 +305,87 @@ function Get-SasDockUsbDriverAssessment {
     }
 }
 
-Export-ModuleMember -Function Resolve-SasDockIncidentWindow, Select-SasDockIncidentEvents, Get-SasDockEventEvidence, Get-SasDockSetupEvidence, Get-SasDockSnapshotSection, Compare-SasDockSnapshot, Write-SasDockIncidentReceipt, Get-SasDockUsbDriverAssessment
+
+# Current-snapshot USB ancestry only. A Windows placeholder VID_0000/PID_0002
+# is evidence of failed enumeration, not evidence of the real device vendor.
+# Physical USB-A port labels cannot be derived reliably from PnP IDs alone.
+function Get-SasDockUsbTopologyTrace {
+    param([object[]]$Devices)
+
+    $byId = @{}
+    foreach ($device in @($Devices | Where-Object { $null -ne $_ })) {
+        $key = [string]$device.Key
+        if (-not $key) { continue }
+        # Preserve the observation that actually read a parent, even if it came second.
+        if (-not $byId.ContainsKey($key) -or
+            ([string]$byId[$key].ParentReadState -ne 'READ' -and [string]$device.ParentReadState -eq 'READ')) {
+            $byId[$key] = $device
+        }
+    }
+
+    $faults = @(
+        foreach ($key in @($byId.Keys | Sort-Object)) {
+            $device = $byId[$key]
+            if ($key -notmatch '(?i)^USB\\VID_0000&PID_0002' -and
+                [string]$device.Name -notmatch '(?i)Device Descriptor Request Failed') {
+                continue
+            }
+            $chain = @()
+            $visited = @{}
+            $next = $key
+            $state = 'PARENT_NOT_IN_SNAPSHOT'
+            for ($level = 0; $level -lt 16; $level++) {
+                if (-not $next) { $state = 'PARENT_PROPERTY_UNAVAILABLE'; break }
+                if ($visited.ContainsKey($next)) { $state = 'CYCLE_DETECTED'; break }
+                if (-not $byId.ContainsKey($next)) { break }
+                $visited[$next] = $true
+                $node = $byId[$next]
+                $parentId = [string]$node.Parent
+                $chain += [pscustomobject][ordered]@{
+                    Key = $next
+                    Name = [string]$node.Name
+                    Parent = $parentId
+                    ParentReadState = [string]$node.ParentReadState
+                    LocationPaths = @($node.LocationPaths | Where-Object { $null -ne $_ })
+                    Status = [string]$node.Status
+                }
+                $next = $parentId
+                if (-not $parentId) {
+                    $state = if ([string]$node.ParentReadState -eq 'READ') { 'ROOT_REACHED' } else { 'PARENT_PROPERTY_UNAVAILABLE' }
+                    break
+                }
+                if ($level -eq 15) { $state = 'DEPTH_LIMIT' }
+            }
+            $siblingKeys = @(
+                if ($device.Parent) {
+                    foreach ($otherKey in @($byId.Keys | Sort-Object)) {
+                        if ($otherKey -ne $key -and
+                            [string]$byId[$otherKey].Parent -eq [string]$device.Parent) {
+                            $otherKey
+                        }
+                    }
+                }
+            )
+            [pscustomobject][ordered]@{
+                FaultInstance = $key
+                ActualVendorIdentity = 'UNREADABLE_DESCRIPTOR'
+                PhysicalPortLabel = 'NOT_ESTABLISHED'
+                Source = 'CURRENT_PNP_SNAPSHOT_ONLY'
+                ChainState = $state
+                Chain = @($chain)
+                SiblingKeys = @($siblingKeys)
+            }
+        }
+    )
+
+    return [pscustomobject][ordered]@{
+        Schema = 'sas-dock-usb-topology-trace/v1'
+        Source = 'CURRENT_PNP_SNAPSHOT_ONLY'
+        PhysicalPortMapping = 'NOT_ESTABLISHED'
+        HostModification = $false
+        FaultNodes = @($faults)
+        NextGate = 'Match LocationPaths and actual USB hub parent to physical dock labeling without unplugging anything; use a separately approved isolated test only if passive evidence cannot identify the port.'
+    }
+}
+
+Export-ModuleMember -Function Resolve-SasDockIncidentWindow, Select-SasDockIncidentEvents, Get-SasDockEventEvidence, Get-SasDockSetupEvidence, Get-SasDockSnapshotSection, Compare-SasDockSnapshot, Write-SasDockIncidentReceipt, Get-SasDockUsbDriverAssessment, Get-SasDockUsbTopologyTrace

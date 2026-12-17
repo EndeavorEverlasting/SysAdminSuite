@@ -6,7 +6,7 @@
 
 ## Dock incident evidence
 
-- `Capture-DockIncident.cmd` → `scripts/Open-SasDockIncident.ps1` (canonical checkout and freshness) → `scripts/Get-SasDockIncident.ps1` → `scripts/SasDockIncident.psm1` collects Windows event and device state before any repair. Its pure `Get-SasDockUsbDriverAssessment` appends typed, non-authorizing USB/SetupAPI/update/task evidence to the same private receipt; native source fixtures: `Tests/survey/Test-SasDockIncident.ps1`. [Dock Incident Capture](docs/field/DOCK-INCIDENT-CAPTURE.md) documents baseline comparison, coverage limits, and when to continue to Bluetooth recovery.
+- `Capture-DockIncident.cmd` → `scripts/Open-SasDockIncident.ps1` (canonical checkout and freshness) → `scripts/Get-SasDockIncident.ps1` → `scripts/SasDockIncident.psm1` collects Windows event and device state before any repair. Its pure `Get-SasDockUsbDriverAssessment` appends typed, non-authorizing USB/SetupAPI/update/task evidence to the same private receipt; native source fixtures: `Tests/survey/Test-SasDockIncident.ps1`. `Get-SasDockUsbTopologyTrace` adds read-only present/ghost USB fault ancestry, PnP LocationPaths and sibling evidence (`UsbTopology`), never actual physical socket attribution or device mutation. [Dock Incident Capture](docs/field/DOCK-INCIDENT-CAPTURE.md) documents baseline comparison, coverage limits, and when to continue to Bluetooth recovery.
 
 ## Bluetooth peripherals and user-session services
 
