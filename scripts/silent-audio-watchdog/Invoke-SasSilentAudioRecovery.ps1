@@ -125,8 +125,8 @@ $decision = Get-SasSilentAudioDecision -TargetStatus $before.target_status -KsAu
     -DefaultRenderIsTarget ([bool]$before.default_render_is_target) -AcousticVerdict ([string]$before.acoustic.Verdict) `
     -IntentionallyOff (Test-Path -LiteralPath $intentOffPath) -AllowRecover ([bool]$AllowRecover) `
     -RecentReconnects $reconnectLog.Count -ReconnectBudget $ReconnectBudget
+if($decision -eq 'RECONNECT_UNPLUGGED_TARGET' -and ($ctx = Get-TargetContext).Status -ne 'OK') { $decision = 'TARGET_NOT_PRESENT' }
 if($decision -eq 'RECONNECT_UNPLUGGED_TARGET') {
-    $ctx = Get-TargetContext
     $receipt.effect = 'BLUETOOTH_AUDIO_PROFILE_CONNECT'
     $steps = [ordered]@{connect = [SasBluetoothAudio]::Run($ctx.Container, 'connect')}
     for($j = 0; $j -lt 30 -and [SasBluetoothAudio]::Run($ctx.Container,'status') -ne 'AUDIO_RENDER_ACTIVE'; $j++) { Start-Sleep -Seconds 1 }
@@ -137,6 +137,10 @@ if($decision -eq 'RECONNECT_UNPLUGGED_TARGET') {
     Start-Sleep -Seconds 2
     # Independent functional check: probe tone through the restored endpoint.
     $receipt.after = Get-Snapshot 'after-reconnect' $true
+}
+elseif($decision -eq 'SILENT_CANDIDATE' -and $reconnectLog.Count -gt 0) {
+    # A reconnect already happened in this window: do not bounce again (prevents silent/reconnect loop).
+    $decision = 'SILENT_HELD_AFTER_RECENT_RECONNECT'
 }
 elseif($decision -eq 'SILENT_CANDIDATE') {
     $decision = 'NO_ACTION'
@@ -187,7 +191,15 @@ $receipt.outcome = if(-not $receipt.Contains('after')) { $decision }
     }
     elseif($receipt.after.acoustic.Verdict -in $audibleVerdicts) { 'RECOVERED_ACOUSTICALLY_VERIFIED' }
     else { 'NOT_RECOVERED_ESCALATE_PHYSICAL_POWER_CYCLE' }
-if($decision -in 'RECONNECT_UNPLUGGED_TARGET','RECOVER_ASSOCIATION_PRESERVING_AUDIO_RECONNECT','RECONNECT_BUDGET_EXHAUSTED') {
+$firstExhausted = $false
+if($decision -eq 'RECONNECT_BUDGET_EXHAUSTED') {
+    $st = $null; try { $st = Get-Content -LiteralPath $reconnectStatePath -Raw | ConvertFrom-Json } catch {}
+    if(-not ($st -and $st.exhausted_notified_unix -and ($nowUnix - [long]$st.exhausted_notified_unix) -lt ($ReconnectWindowMinutes * 60))) {
+        $firstExhausted = $true
+        [ordered]@{attempts_unix = @($reconnectLog); exhausted_notified_unix = $nowUnix} | ConvertTo-Json | Set-Content -LiteralPath $reconnectStatePath -Encoding UTF8
+    }
+}
+if($decision -in 'RECONNECT_UNPLUGGED_TARGET','RECOVER_ASSOCIATION_PRESERVING_AUDIO_RECONNECT' -or $firstExhausted) {
     Show-SasNotification ("{0}: {1}" -f $Target, $receipt.outcome)
 }
 if($receipt.Contains('after')) {
@@ -199,7 +211,7 @@ if($receipt.Contains('after')) {
                                                      @($receipt.intervention.endpoint_transitions | Where-Object new_state -eq 1).Count)
     }
 }
-if($decision -in 'NO_ACTION','NOT_TARGET_OUTPUT','INTENTIONALLY_DISCONNECTED','TARGET_NOT_PRESENT','TARGET_AUDIO_NOT_ENUMERATED','UNPLUGGED_DETECTED_DRY_RUN','RECONNECT_BUDGET_EXHAUSTED') {
+if($decision -in 'NO_ACTION','NOT_TARGET_OUTPUT','INTENTIONALLY_DISCONNECTED','TARGET_NOT_PRESENT','TARGET_AUDIO_NOT_ENUMERATED','UNPLUGGED_DETECTED_DRY_RUN','SILENT_HELD_AFTER_RECENT_RECONNECT' -or ($decision -eq 'RECONNECT_BUDGET_EXHAUSTED' -and -not $firstExhausted)) {
     # Healthy/idle checks overwrite one rolling heartbeat instead of accumulating every interval.
     $file = Join-Path $OutputRoot 'silent-audio-last-check.json'
     $receipt | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $file -Encoding UTF8

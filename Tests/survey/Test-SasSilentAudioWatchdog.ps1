@@ -36,5 +36,9 @@ $src = Get-Content (Join-Path $root 'Invoke-SasSilentAudioRecovery.ps1') -Raw
 foreach($bad in 'BTHLE','Disable-PnpDevice','Restart-Service','pnputil','Remove-PnpDevice','RemoveDevice','ProtoArc') {
     Assert-Eq "no-$bad" $false ($src -match [regex]::Escape($bad))
 }
+# Review findings (f2c0dbd): loop guard, single exhaustion notice, target re-check before reconnect.
+Assert-Eq 'silent-held-after-reconnect' $true ($src -match "SILENT_CANDIDATE' -and \`$reconnectLog.Count -gt 0")
+Assert-Eq 'exhaustion-notified-once' $true ($src -match 'exhausted_notified_unix')
+Assert-Eq 'reconnect-rechecks-target' $true ($src -match "RECONNECT_UNPLUGGED_TARGET' -and \(\`$ctx = Get-TargetContext\).Status -ne 'OK'")
 "RESULT $($total - $fail)/$total"
 if($fail) { exit 1 }
