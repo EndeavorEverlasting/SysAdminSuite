@@ -73,10 +73,7 @@ function New-ToneStream([double]$Seconds) {
 function Get-Snapshot([string]$Label, [bool]$Tone) {
     $ctx = Get-TargetContext
     $ks = if($ctx.Status -eq 'OK') { [SasBluetoothAudio]::Run($ctx.Container, 'status') } else { $ctx.Status }
-    $player = $null
-    if($Tone) { $player = New-Object Media.SoundPlayer (New-ToneStream 2.5); $player.Play() }
-    $win = [SasAcousticAudioProbe]::Sample(20, 100)
-    if($player) { $player.Stop() }
+    $win = if($Tone) { [SasAcousticAudioProbe]::Sample(20, 100, 440.0, [float]0.25) } else { [SasAcousticAudioProbe]::Sample(20, 100) }
     $renderId = if($win.RenderEndpointId) { ($win.RenderEndpointId -split '\.')[-1].ToLowerInvariant() } else { '' }
     $verdict = if($win.Error) { [pscustomobject]@{Verdict='PROBE_ERROR'; Error=$win.Error} }
         else { Get-SasAcousticVerdict -Render ([double[]]$win.Render) -Capture ([double[]]$win.Capture) }
