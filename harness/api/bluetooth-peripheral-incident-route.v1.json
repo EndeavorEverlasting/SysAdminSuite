@@ -193,5 +193,32 @@
     "mouse_protection": "NOT_OBSERVED",
     "effect_authority": "NONE",
     "native_activation": "SEPARATE_GATE"
+  },
+  "operator_interoperability": {
+    "consumer_issue": 610,
+    "upstream_repository": "EndeavorEverlasting/Moonwake",
+    "upstream_issues": [
+      1052,
+      1240
+    ],
+    "upstream_contract": "harness/contracts/operator-idle-interop.v1.json",
+    "upstream_contract_blob_observed": "1e81f21cd8496ca4848a3026c22b19a67cf554e3",
+    "upstream_policy": "tooling/runtime/operator_idle_interop.py",
+    "policy_owner": "MoonWake",
+    "monitoring": "READ_ONLY_NONCONTENDING_CONTINUES",
+    "shared_session_effect": "TRUSTED_PRE_EFFECT_ADMISSION_REQUIRED",
+    "resume_eligibility_ms": 3000,
+    "resume_is_authority": false,
+    "protected_activity": "MEDIA_MEETING_GAME_RECORDING_DICTATION_FOREGROUND_WORK_OR_UNKNOWN",
+    "disruptive_recovery": "QUALIFIED_MAINTENANCE_WINDOW_AND_SCOPED_EFFECT_AUTHORITY_REQUIRED",
+    "missing_or_stale_admission": "HOLD_NO_NEW_EFFECT",
+    "operator_returns": "YIELD_AT_SAFE_CHECKPOINT_RECONCILE_IN_FLIGHT_EFFECT",
+    "intent_off_and_stop": "PREEMPT_AUTOMATIC_EFFECTS",
+    "runtime_seams": [
+      "scripts/silent-audio-watchdog/Invoke-SasSilentAudioRecovery.ps1",
+      "scripts/SasBluetooth.ps1"
+    ],
+    "existing_candidate_issue": 608,
+    "proof_ceiling": "GOVERNANCE_ROUTE_ONLY_NATIVE_INTERCEPTION_NOT_CERTIFIED"
   }
 }
