@@ -39,12 +39,18 @@ class SpeakerFirstRcaHandoffTests(unittest.TestCase):
         gates = [gate["id"] for gate in spec["ordered_gates"]]
         self.assertLess(gates.index("SPEAKER_ACCEPTANCE"), gates.index("MOUSE_AFTER_SPEAKER"))
         self.assertEqual(spec["success"]["speaker"], "PHYSICALLY_AUDIBLE")
+        self.assertEqual(spec["success"]["speaker_acceptance"], "AUDIO_HEARD_OPERATOR_WITNESS")
+        self.assertGreater(spec["success"]["speaker_acceptance_at"], spec["incident"]["screenshot_observed_local"])
 
     def test_unmerged_audio_tool_cannot_be_assumed_installed(self):
         spec = load()
         tool = spec["current_source"]["conditional_audio_collector"]
         self.assertEqual(tool["source_pr"], 595)
         self.assertEqual(tool["source_state_at_handoff"], "DRAFT_UNMERGED")
+        self.assertEqual(tool["implementation_branch_state"], "PRESENT_ON_STRANGLER_BRANCH")
+        self.assertEqual(tool["mainline_source_pr"], 604)
+        self.assertEqual(tool["mainline_source_state"], "MERGED_MAIN")
+        self.assertEqual(tool["native_install_state"], "NOT_ESTABLISHED_BY_SOURCE")
         self.assertIn("Verify", tool["precondition"])
         audio = next(g for g in spec["ordered_gates"] if g["id"] == "SPEAKER_AUDIO_PATH")
         self.assertIn("verified matching source/runtime", audio["condition"])

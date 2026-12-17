@@ -17,7 +17,7 @@
       {
         "target": "SineAudio DS6345",
         "windows_ui": "Connected audio",
-        "audible_playback": "OPERATOR_HEARD",
+        "audible_playback": "UNKNOWN",
         "priority": 1
       },
       {
@@ -48,8 +48,13 @@
       "command": "Recover-BluetoothPeripheral.cmd -Action InspectAudio",
       "source_pr": 595,
       "source_sha_at_handoff": "9ba3291e4ce214505f9236e4fc4f52efd70a9b92",
-      "source_state_at_handoff": "PRESENT_ON_STRANGLER_BRANCH",
-      "precondition": "Verify current checked-out or sealed runtime actually implements InspectAudio before launch; do not assume the draft PR was merged or installed."
+      "source_state_at_handoff": "DRAFT_UNMERGED",
+      "implementation_branch_state": "PRESENT_ON_STRANGLER_BRANCH",
+      "mainline_source_pr": 604,
+      "mainline_source_commit": "c300f89519fa50cb64f6e7080470e7943a620f64",
+      "mainline_source_state": "MERGED_MAIN",
+      "native_install_state": "NOT_ESTABLISHED_BY_SOURCE",
+      "precondition": "Verify current checked-out or sealed runtime actually implements InspectAudio before launch; mainline source via PR #604 does not establish host installation."
     },
     "dock_usb_ancestry_pr": {
       "pr": 602,
