@@ -15,7 +15,7 @@ Triggers route work only. They never authorize network activity, target mutation
 - **Floor before furniture:** establish governance, safety boundaries, validation, and rollback before convenience features.
 - **Bounded sprints with declared scope:** every writing sprint declares its lane, mission, owned scope, forbidden scope, artifacts, validation, and proof ceiling.
 - **One writer per branch:** parallel agents use isolated branches or worktrees and do not make competing writes.
-- **Reuse before replacing:** search for canonical authorities, helpers, scripts, schemas, validators, and naming patterns before inventing.
+- **Reuse before replacing:** search for canonical authorities, helpers, scripts, schemas, validators, and naming patterns before inventing. For an explicit MoonWake Twelfth Gear invocation, demand-load `docs/agent/MOONWAKE-UPSTREAM-GEAR-CONSUMER.md` and the read-only source adapter; SysAdminSuite #605's S5 G3/G4 mutation HOLD survives.
 - **No completion without proof or convergence:** plans, acknowledgments, summaries, generated text, unexecuted commands, a merely green branch, and an unmerged mergeable PR are not completion when authorized integration into the current default branch remains safe.
 ## Instruction precedence
 When instructions conflict, use this order:
@@ -117,4 +117,3 @@ Also report skipped checks, remaining gaps or risks, and the proof ceiling reach
 - Completion claims without running checks.
 - Secret, credential, live-target, or private-evidence exposure.
 - Destructive cleanup, force-push, default-branch mutation, or scope expansion without explicit authority.
-- **MoonWake upstream Twelfth Gear (SAS #605):** Resolve current source with read-only `harness/api/sas_moonwake_gear_consumer.cjs` and `docs/agent/MOONWAKE-UPSTREAM-GEAR-CONSUMER.md`; never copy stages, infer native execution, or lift the S5 G3/G4 power-mutation HOLD.
