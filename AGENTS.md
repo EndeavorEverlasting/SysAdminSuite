@@ -117,6 +117,4 @@ Also report skipped checks, remaining gaps or risks, and the proof ceiling reach
 - Completion claims without running checks.
 - Secret, credential, live-target, or private-evidence exposure.
 - Destructive cleanup, force-push, default-branch mutation, or scope expansion without explicit authority.
-
-## MoonWake current Gear source consumer — SysAdminSuite #605
-When the operator invokes MoonWake's 12th Gear for SysAdminSuite, **MoonWake remains sole source of Gear aliases, stage definitions, current-channel admission and native runtime contract**. Resolve the current upstream source with `harness/api/sas_moonwake_gear_consumer.cjs` and load `docs/agent/MOONWAKE-UPSTREAM-GEAR-CONSUMER.md`; do not fork a SysAdminSuite Gear runner, guess aliases from a quoted string, accept unmerged candidate as current, or mistake source readback for a native stage execution. The read-only adapter never authorizes Windows power changes. SysAdminSuite #605 S5/intentional-cold-boot G3/G4 live-mutation **HOLD** remains binding independently of a Gear invocation, code commit or merge.
+- **MoonWake upstream Twelfth Gear (SAS #605):** Resolve current source with read-only `harness/api/sas_moonwake_gear_consumer.cjs` and `docs/agent/MOONWAKE-UPSTREAM-GEAR-CONSUMER.md`; never copy stages, infer native execution, or lift the S5 G3/G4 power-mutation HOLD.
