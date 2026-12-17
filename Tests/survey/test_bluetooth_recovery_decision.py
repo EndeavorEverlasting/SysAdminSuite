@@ -118,7 +118,8 @@ class BluetoothDecisionTests(unittest.TestCase):
         import hashlib
         source = ROOT / "harness/api/sas_bluetooth_recovery_decision.py"
         receipt = json.loads((ROOT / "harness/evals/bluetooth-two-path-source-certification-20261210.json").read_text(encoding="utf-8"))
-        raw = source.read_bytes()
+        # The receipt binds the canonical LF Git blob, not Windows checkout EOLs.
+        raw = source.read_bytes().replace(b"\r\n", b"\n")
         actual_blob = hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
         self.assertEqual(receipt["source"]["sha256"], hashlib.sha256(raw).hexdigest())
         self.assertEqual(receipt["source"]["git_blob_sha1"], actual_blob)
