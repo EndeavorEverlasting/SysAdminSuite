@@ -23,7 +23,7 @@ class SourceAdmission(unittest.TestCase):
             with self.subTest(command=command):
                 self.assertIn("'" + command + "'", self.cli)
         self.assertIn("Invoke-SasBluetoothAutoReconnect", self.cli)
-        self.assertIn("SasBluetooth.cmd", (ROOT / "docs/field/BLUETOOTH-PERIPHERAL-RECOVERY.md").read_text())
+        self.assertIn("SasBluetooth.cmd", (ROOT / "docs/field/BLUETOOTH-PERIPHERAL-RECOVERY.md").read_text(encoding="utf-8"))
 
     def test_automatic_repair_excludes_destructive_escalations(self):
         for forbidden in ("RestartAdapter", "ReenumerateAdapter", "pnputil", "Remove-PnpDevice",
@@ -96,6 +96,18 @@ class SourceAdmission(unittest.TestCase):
         self.assertIn("Unregister-ScheduledTask", self.module)
         self.assertLess(self.module.index("Export-ScheduledTask"), self.module.index("Unregister-ScheduledTask"))
 
+    def test_continuous_watch_records_non_actionable_endpoint_states(self):
+        for status in ("SAVED_ENDPOINT_NOT_OBSERVED", "OBSERVATION_ID_MISMATCH",
+                       "PAIRING_NOT_OBSERVED", "CONNECTED_FUNCTION_UNVERIFIED",
+                       "ENDPOINT_NOT_PRESENT", "CONNECTION_UNKNOWN",
+                       "NEEDS_SECOND_OBSERVATION"):
+            self.assertIn(status, self.module)
+        self.assertIn("sas-bluetooth-auto-cycle/v1", self.module)
+        self.assertIn("Get-SasBluetoothAutoHeartbeat", self.module)
+        self.assertIn("WATCH_HEARTBEAT_STALE", self.module)
+        self.assertIn("NO_WATCH_HEARTBEAT", self.module)
+        self.assertIn("AUTO_ONCE_INCOMPLETE", self.module)
+
     def test_no_implicit_task_install_or_hidden_driver_mutation(self):
         self.assertIn("if ($Command -in 'auto-install','auto-remove','auto-status')", self.module)
         self.assertIn("DriverReset=$false", self.module)
@@ -105,6 +117,41 @@ class SourceAdmission(unittest.TestCase):
 
 @unittest.skipUnless(os.name == "nt", "Native Windows PowerShell 5.1 proof requires Windows")
 class WindowsPowerShellPolicy(unittest.TestCase):
+    def test_watch_heartbeat_distinguishes_missing_fresh_stale_and_corrupt(self):
+        script = r"""
+param([string]$ModulePath)
+Import-Module -Name $ModulePath -Force -ErrorAction Stop
+$root = Join-Path $env:TEMP ('sas-bt-cycle-fixture-' + [guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Path $root -ErrorAction Stop | Out-Null
+try {
+    $now = [datetime]::UtcNow
+    $missing = (Get-SasBluetoothAutoHeartbeat $root $now).Status
+    $path = Join-Path $root ('cycles-' + $now.ToString('yyyyMMdd') + '.jsonl')
+    $record = [ordered]@{
+        Schema='sas-bluetooth-auto-cycle/v1';TimestampUtc=$now.ToString('o')
+        Mode='auto-watch';IntervalSeconds=30;Health='MONITORING'
+        Results=@();PhysicalAcceptance='UNKNOWN'
+    }
+    $record | ConvertTo-Json -Compress | Set-Content -LiteralPath $path -Encoding UTF8
+    $fresh = (Get-SasBluetoothAutoHeartbeat $root $now).Status
+    $stale = (Get-SasBluetoothAutoHeartbeat $root $now.AddSeconds(61)).Status
+    'invalid JSON' | Add-Content -LiteralPath $path -Encoding UTF8
+    $corrupt = (Get-SasBluetoothAutoHeartbeat $root $now).Status
+    @($missing,$fresh,$stale,$corrupt) | ConvertTo-Json -Compress
+} finally {
+    Remove-Item -LiteralPath $root -Force -Recurse -ErrorAction SilentlyContinue
+}
+"""
+        result = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass",
+             "-Command", "& { " + script + " } -ModulePath '" + str(MODULE).replace("'", "''") + "'"],
+            capture_output=True, text=True, timeout=30,
+        )
+        self.assertEqual(0, result.returncode, result.stderr + result.stdout)
+        self.assertEqual(["NO_WATCH_HEARTBEAT", "RECENT_WATCH_CYCLE_OBSERVED",
+                          "WATCH_HEARTBEAT_STALE", "WATCH_HEARTBEAT_UNREADABLE"],
+                         json.loads(result.stdout))
+
     def test_final_observation_blocks_unknown_and_renamed_endpoint(self):
         script = r"""
 param([string]$ModulePath)
