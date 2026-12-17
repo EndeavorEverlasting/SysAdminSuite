@@ -161,6 +161,24 @@ function Get-SasDockSnapshotSection {
     }
 }
 
+# Compare previously observed state, not properties added by a newer collector.
+# Missing old fields are uncomparable; novel location/read metadata is not a device change.
+function Test-SasDockHistoricalStateChange {
+    param($Old, $New)
+
+    if ($Old -is [System.Collections.IDictionary]) { $Old = [pscustomobject]$Old }
+    if ($New -is [System.Collections.IDictionary]) { $New = [pscustomobject]$New }
+    foreach ($property in @($Old.PSObject.Properties)) {
+        if ($property.Name -in @('LocationPaths', 'ParentReadState')) { continue }
+        $current = $New.PSObject.Properties[$property.Name]
+        if ($null -eq $current) { return 'NOT_COMPARABLE' }
+        $beforeJson = ConvertTo-Json -InputObject $property.Value -Depth 12 -Compress
+        $afterJson = ConvertTo-Json -InputObject $current.Value -Depth 12 -Compress
+        if ($beforeJson -cne $afterJson) { return 'CHANGED' }
+    }
+    return 'UNCHANGED'
+}
+
 function Compare-SasDockSnapshot {
     param($Before, $After)
 
@@ -178,8 +196,10 @@ function Compare-SasDockSnapshot {
         $changes = foreach ($key in (@($old.Keys) + @($new.Keys) | Sort-Object -Unique)) {
             if (-not $old.ContainsKey($key)) { $state = 'APPEARED' }
             elseif (-not $new.ContainsKey($key)) { $state = 'DISAPPEARED' }
-            elseif (($old[$key] | ConvertTo-Json -Compress) -cne ($new[$key] | ConvertTo-Json -Compress)) { $state = 'CHANGED' }
-            else { continue }
+            else {
+                $state = Test-SasDockHistoricalStateChange -Old $old[$key] -New $new[$key]
+                if ($state -eq 'UNCHANGED') { continue }
+            }
             [pscustomobject]@{ Key = $key; State = $state; Before = $old[$key]; After = $new[$key] }
         }
         [pscustomobject]@{ Section = $area; Status = 'COMPARED'; Changes = @($changes) }
@@ -295,7 +315,10 @@ function Get-SasDockUsbTopologyTrace {
     $byId = @{}
     foreach ($device in @($Devices | Where-Object { $null -ne $_ })) {
         $key = [string]$device.Key
-        if ($key -and -not $byId.ContainsKey($key)) {
+        if (-not $key) { continue }
+        # Preserve the observation that actually read a parent, even if it came second.
+        if (-not $byId.ContainsKey($key) -or
+            ([string]$byId[$key].ParentReadState -ne 'READ' -and [string]$device.ParentReadState -eq 'READ')) {
             $byId[$key] = $device
         }
     }
