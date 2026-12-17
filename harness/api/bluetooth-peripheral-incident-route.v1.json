@@ -173,5 +173,25 @@
     "audible_witness_entrypoint": "Recover-BluetoothPeripheral.cmd -Action AcknowledgeAudibleWitness",
     "bypass_already_connected_restore": true,
     "transport_bounce_entrypoint": "Recover-BluetoothPeripheral.cmd -Action BounceSilentAudioTransport"
+  },
+  "watchdog_coverage": {
+    "owner_issue": 608,
+    "entrypoint": "harness/api/sas_bluetooth_watchdog_coverage.py",
+    "effect": "LOCAL_READ_ONLY",
+    "receipt_schema": "sas.bluetooth-watchdog-coverage/v1",
+    "receipt_sources": [
+      "silent-audio-last-check.json",
+      "silent-audio-*/silent-audio-receipt.json"
+    ],
+    "requires": [
+      "EXACT_PROTECTED_TARGET",
+      "VERIFIED_EXPECTED_INSTALLED_COMMIT"
+    ],
+    "proof": "RECENT_SOURCE_BOUND_CYCLE_OBSERVED_ONLY",
+    "physical_acceptance": "NOT_OBSERVED",
+    "task_ownership": "NOT_OBSERVED",
+    "mouse_protection": "NOT_OBSERVED",
+    "effect_authority": "NONE",
+    "native_activation": "SEPARATE_GATE"
   }
 }
