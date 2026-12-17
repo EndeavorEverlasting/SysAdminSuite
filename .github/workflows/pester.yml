@@ -13,6 +13,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Compile and exercise Bluetooth watchdog maintenance gate (offline)
+        shell: powershell
+        run: |
+          & "${{ github.workspace }}/Tests/survey/Test-SasSilentAudioWatchdog.ps1"
+
       - name: Install Python test dependency
         shell: pwsh
         run: |

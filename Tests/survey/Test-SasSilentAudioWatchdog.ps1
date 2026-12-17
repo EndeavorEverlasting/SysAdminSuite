@@ -40,5 +40,34 @@ foreach($bad in 'BTHLE','Disable-PnpDevice','Restart-Service','pnputil','Remove-
 Assert-Eq 'silent-held-after-reconnect' $true ($src -match "SILENT_CANDIDATE' -and \`$reconnectLog.Count -gt 0")
 Assert-Eq 'exhaustion-notified-once' $true ($src -match 'exhausted_notified_unix')
 Assert-Eq 'reconnect-rechecks-target' $true ($src -match "RECONNECT_UNPLUGGED_TARGET' -and \(\`$ctx = Get-TargetContext\).Status -ne 'OK'")
+# #610: exact native helper compilation and red-zone decision fixtures.
+if(-not ('SasAudioMaintenanceGate' -as [type])) { Add-Type -Path (Join-Path $root 'SasBluetoothAudio.cs') }
+function New-Observation([string]$Audio='QUIET',[long]$Idle=3000,[uint32]$Epoch=42,[long]$At=1000,[bool]$Known=$true,[int]$Session=1) {
+    $o = New-Object SasAudioMaintenanceObservation
+    $o.Audio=$Audio; $o.IdleMs=$Idle; $o.Epoch=$Epoch; $o.SampledMs=$At; $o.Known=$Known; $o.Session=$Session
+    $o
+}
+$first = New-Observation
+$second = New-Observation -At 1200 -Idle 3200
+Assert-Eq 'quiet-idle-eligible' 'QUIET_RESUME_CANDIDATE' ([SasAudioMaintenanceGate]::Decide($first,$second,1200,$false))
+Assert-Eq '2999ms-input-active' 'HOLD_OPERATOR_ACTIVE' ([SasAudioMaintenanceGate]::Decide((New-Observation -Idle 2999),$second,1200,$false))
+Assert-Eq 'render-active-even-with-idle-input' 'HOLD_AUDIO_RED_ZONE' ([SasAudioMaintenanceGate]::Decide($first,(New-Observation -Audio RENDER_ACTIVE -At 1200),1200,$false))
+Assert-Eq 'capture-active-even-with-idle-input' 'HOLD_AUDIO_RED_ZONE' ([SasAudioMaintenanceGate]::Decide($first,(New-Observation -Audio CAPTURE_ACTIVE -At 1200),1200,$false))
+Assert-Eq 'unknown-audio-holds' 'HOLD_SESSION_OR_AUDIO_UNKNOWN' ([SasAudioMaintenanceGate]::Decide($first,(New-Observation -Known $false -At 1200),1200,$false))
+Assert-Eq 'new-input-yields' 'HOLD_OPERATOR_ACTIVE' ([SasAudioMaintenanceGate]::Decide($first,(New-Observation -Epoch 43 -At 1200),1200,$false))
+Assert-Eq 'session-changed-holds' 'HOLD_SESSION_OR_AUDIO_UNKNOWN' ([SasAudioMaintenanceGate]::Decide($first,(New-Observation -Session 2 -At 1200),1200,$false))
+Assert-Eq 'stale-sample-holds' 'HOLD_STALE_AUDIO_OBSERVATION' ([SasAudioMaintenanceGate]::Decide($first,$second,1701,$false))
+Assert-Eq 'too-short-confirmation' 'HOLD_STALE_AUDIO_OBSERVATION' ([SasAudioMaintenanceGate]::Decide($first,(New-Observation -At 1199),1200,$false))
+Assert-Eq 'stop-or-intent-preempts' 'HOLD_OPERATOR_OR_INTENT' ([SasAudioMaintenanceGate]::Decide($first,$second,1200,$true))
+Assert-Eq 'unguarded-connect-denied' 'HOLD_UNGUARDED_AUDIO_EFFECT' ([SasBluetoothAudio]::Run([guid]::NewGuid(),'connect'))
+Assert-Eq 'unguarded-disconnect-denied' 'HOLD_UNGUARDED_AUDIO_EFFECT' ([SasBluetoothAudio]::Run([guid]::NewGuid(),'disconnect'))
+Assert-Eq 'no-active-probe-in-watchdog' $false ($src -match 'Media\.SoundPlayer|SasAcousticAudioProbe\]::Sample|New-ToneStream')
+Assert-Eq 'guarded-connect-is-real-runtime-seam' $true ($src -match 'SasBluetoothAudio\]::RunGuardedConnect')
+Assert-Eq 'no-direct-native-mutation' $false ($src -match "SasBluetoothAudio\]::Run\([^\r\n]+,\s*'(connect|disconnect)'")
+Assert-Eq 'reserve-before-native-effect' $true ($src.IndexOf('Write-ReconnectBudget @($reconnectLog + $reserved)') -lt $src.IndexOf('[SasBluetoothAudio]::RunGuardedConnect'))
+$native = Get-Content (Join-Path $root 'SasBluetoothAudio.cs') -Raw
+Assert-Eq 'gate-before-kernel-effect' $true ($native.IndexOf('string gate = SasAudioMaintenanceGate.Check(holdPaths);') -lt $native.IndexOf('int hr = control.KsProperty'))
+Assert-Eq 'both-endpoint-flows-checked' $true ($native -match 'flow <= 1')
+Assert-Eq 'active-session-is-red-zone' $true ($native -match 'state == 1\) return flow == 0')
 "RESULT $($total - $fail)/$total"
 if($fail) { exit 1 }

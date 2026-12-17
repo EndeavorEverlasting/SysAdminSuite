@@ -219,6 +219,24 @@
       "scripts/SasBluetooth.ps1"
     ],
     "existing_candidate_issue": 608,
-    "proof_ceiling": "GOVERNANCE_ROUTE_ONLY_NATIVE_INTERCEPTION_NOT_CERTIFIED"
+    "proof_ceiling": "GOVERNANCE_ROUTE_ONLY_NATIVE_INTERCEPTION_NOT_CERTIFIED",
+    "audio_maintenance": {
+      "owner_issue": 610,
+      "observer": "scripts/silent-audio-watchdog/SasBluetoothAudio.cs:SasAudioMaintenanceGate",
+      "native_effect": "SasBluetoothAudio.RunGuardedConnect",
+      "read_only": "NO_PLAYBACK_OR_CAPTURE_STREAM",
+      "red_zone": [
+        "ANY_ACTIVE_RENDER_SESSION",
+        "ANY_ACTIVE_CAPTURE_SESSION",
+        "POSITIVE_RENDER_PEAK",
+        "UNKNOWN_OR_STALE_SESSION",
+        "OPERATOR_ACTIVE_OR_HOLD"
+      ],
+      "quiet_requires": "ALL_ACTIVE_RENDER_AND_CAPTURE_ENDPOINTS_OBSERVED_AND_TWO_STABLE_INPUT_SAMPLES",
+      "disruptive_watchdog_bounce": "HELD_PENDING_607_610",
+      "active_probe": "HELD_PENDING_607_610",
+      "proof": "CANDIDATE_NATIVE_FIXTURES_PENDING_HOST_CERTIFICATION",
+      "shared_broker": "NOT_ESTABLISHED_BY_LOCAL_GUARD"
+    }
   }
 }
