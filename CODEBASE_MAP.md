@@ -1,3 +1,8 @@
+## MoonWake current Gear source consumer — SysAdminSuite #605
+- `harness/api/sas_moonwake_gear_consumer.cjs`: read-only actual GitHub main/source-hash observer for MoonWake current Gear; aliases and lifecycle remain upstream, no duplicate Walker and no host effects.
+- `Tests/survey/test_moonwake_gear_consumer.cjs`: 13 independent synthetic source/integrity/safety regressions. `.github/workflows/moonwake-upstream-gear-consumer.yml` runs the Node suite when admitted.
+- `docs/agent/MOONWAKE-UPSTREAM-GEAR-CONSUMER.md`: operator intent versus quote, source/release versus host execution, SysAdminSuite S5 power-mutation HOLD. Source owner: MoonWake #1404; consumer owner: SysAdminSuite #605.
+
 # SysAdminSuite Codebase Map
 
 ## Windows Fan Control diagnostics and external shopping boundary
