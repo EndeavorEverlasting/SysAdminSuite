@@ -128,15 +128,18 @@ $decision = Get-SasSilentAudioDecision -TargetStatus $before.target_status -KsAu
 if($decision -eq 'RECONNECT_UNPLUGGED_TARGET' -and ($ctx = Get-TargetContext).Status -ne 'OK') { $decision = 'TARGET_NOT_PRESENT' }
 if($decision -eq 'RECONNECT_UNPLUGGED_TARGET') {
     $receipt.effect = 'BLUETOOTH_AUDIO_PROFILE_CONNECT'
+    $t0 = Get-Date
     $steps = [ordered]@{connect = [SasBluetoothAudio]::Run($ctx.Container, 'connect')}
     for($j = 0; $j -lt 30 -and [SasBluetoothAudio]::Run($ctx.Container,'status') -ne 'AUDIO_RENDER_ACTIVE'; $j++) { Start-Sleep -Seconds 1 }
     $steps.active_after_s = $j
     $steps.final_status = [SasBluetoothAudio]::Run($ctx.Container,'status')
+    $steps.endpoint_transitions = Get-EndpointTransitions $t0.AddSeconds(-2)
     $receipt.intervention = $steps
     [ordered]@{attempts_unix = @($reconnectLog + $nowUnix)} | ConvertTo-Json | Set-Content -LiteralPath $reconnectStatePath -Encoding UTF8
     Start-Sleep -Seconds 2
-    # Independent functional check: probe tone through the restored endpoint.
-    $receipt.after = Get-Snapshot 'after-reconnect' $true
+    # SoundPlayer tone is not measurable on the BT render meter (#607): observe passively, record as unverified.
+    $receipt.acoustic_check = 'UNVERIFIED_PENDING_607'
+    $receipt.after = Get-Snapshot 'after-reconnect' $false
 }
 elseif($decision -eq 'SILENT_CANDIDATE' -and $reconnectLog.Count -gt 0) {
     # A reconnect already happened in this window: do not bounce again (prevents silent/reconnect loop).
@@ -187,7 +190,7 @@ $receipt.outcome = if(-not $receipt.Contains('after')) { $decision }
     elseif($decision -eq 'RECONNECT_UNPLUGGED_TARGET') {
         if($receipt.intervention.final_status -ne 'AUDIO_RENDER_ACTIVE') { 'RECONNECT_NOT_ACTIVE_RETRY_NEXT_CYCLE' }
         elseif($receipt.after.acoustic.Verdict -in $audibleVerdicts) { 'RECONNECTED_ACOUSTICALLY_VERIFIED' }
-        else { 'RECONNECTED_ENDPOINT_ACTIVE_ACOUSTIC_UNCONFIRMED' }
+        else { 'RECONNECTED_ENDPOINT_ACTIVE_ACOUSTIC_UNVERIFIED' }
     }
     elseif($receipt.after.acoustic.Verdict -in $audibleVerdicts) { 'RECOVERED_ACOUSTICALLY_VERIFIED' }
     else { 'NOT_RECOVERED_ESCALATE_PHYSICAL_POWER_CYCLE' }
