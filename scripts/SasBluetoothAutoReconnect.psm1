@@ -45,12 +45,40 @@ function Test-SasBluetoothAutoTaskOwnership($Task, [string]$ScriptPath) {
     return ($seconds -ge 10 -and $seconds -le 3600)
 }
 
+function Get-SasBluetoothAutoHeartbeat([string]$EvidenceRoot, [datetime]$Now) {
+    # Read-only evidence of the last completed watch cycle, never a claim that
+    # the task is currently alive or that a connected endpoint is functional.
+    $last = $null
+    try {
+        foreach ($day in @($Now, $Now.AddDays(-1))) {
+            $path = Join-Path $EvidenceRoot ('cycles-' + $day.ToString('yyyyMMdd') + '.jsonl')
+            if (-not (Test-Path -LiteralPath $path)) { continue }
+            foreach ($line in @(Get-Content -LiteralPath $path -Tail 20 -ErrorAction Stop)) {
+                $record = $line | ConvertFrom-Json -ErrorAction Stop
+                if ($record.Schema -cne 'sas-bluetooth-auto-cycle/v1') { throw 'UNKNOWN_CYCLE_SCHEMA' }
+                if ($record.Mode -ceq 'auto-watch') { $last = $record }
+            }
+            if ($null -ne $last) { break }
+        }
+        if ($null -eq $last) { return [pscustomobject]@{Status='NO_WATCH_HEARTBEAT'} }
+        $when = [datetime]::Parse($last.TimestampUtc).ToUniversalTime()
+        $interval = [int]$last.IntervalSeconds
+        if ($interval -lt 10 -or $interval -gt 3600 -or $when -gt $Now) { throw 'INVALID_CYCLE_HEARTBEAT' }
+        $age = ($Now - $when).TotalSeconds
+        [pscustomobject]@{Status=if($age -gt (2 * $interval)){'WATCH_HEARTBEAT_STALE'}else{'RECENT_WATCH_CYCLE_OBSERVED'};
+            TimestampUtc=$last.TimestampUtc;AgeSeconds=[math]::Round($age,1);Health=$last.Health;
+            Results=$last.Results;PhysicalAcceptance='UNKNOWN'}
+    } catch { [pscustomobject]@{Status='WATCH_HEARTBEAT_UNREADABLE'} }
+}
+
 function Invoke-SasBluetoothAutoTask([string]$Mode, [string]$ScriptPath, [int]$IntervalSeconds, [string]$ProfilePath) {
     $name = Get-SasBluetoothAutoTaskName
     $existing = Get-SasBluetoothAutoTask
     if ($Mode -eq 'auto-status') {
         [pscustomobject]@{ Schema='sas-bluetooth-autoreconnect/v1'; Status=if($existing){'TASK_PRESENT'}else{'NOT_INSTALLED'};
             TaskName=$name; VerifiedOwnTask=(Test-SasBluetoothAutoTaskOwnership $existing $ScriptPath);
+            TaskState=if($existing){[string]$existing.State}else{'ABSENT'};
+            Heartbeat=(Get-SasBluetoothAutoHeartbeat (Join-Path ([Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)) 'SysAdminSuite\Evidence\Bluetooth\AutoReconnect') ([datetime]::UtcNow));
             SavedCount=@(Read-SasBluetoothProfile $ProfilePath).Count }
         return
     }
@@ -331,4 +359,4 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
         Start-Sleep -Seconds $IntervalSeconds
     } while ($true)
 }
-Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition,Test-SasBluetoothAutoTaskOwnership,Write-SasBluetoothAutoRecord,Invoke-SasBluetoothAutoGuardedReconnect
+Export-ModuleMember -Function Invoke-SasBluetoothAutoReconnect,Test-SasBluetoothAutoCandidate,Get-SasBluetoothAutoRecentAttempts,Get-SasBluetoothAutoDisposition,Test-SasBluetoothAutoTaskOwnership,Write-SasBluetoothAutoRecord,Invoke-SasBluetoothAutoGuardedReconnect,Get-SasBluetoothAutoHeartbeat
