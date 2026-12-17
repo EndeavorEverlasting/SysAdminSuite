@@ -172,6 +172,7 @@ function Invoke-SasBluetoothAutoScan([string]$ProfilePath, [string]$EvidenceRoot
                                      [int]$MaxAttemptsPerHour) {
     $service = Get-Service -Name bthserv -ErrorAction SilentlyContinue
     if ($null -eq $service -or $service.Status -ne 'Running') {
+        $Streaks.Clear()
         return [pscustomobject]@{Status='HOST_SERVICE_NEEDS_EXPLICIT_REPAIR';Mutated=$false}
     }
     $devices = @(Read-SasBluetoothProfile $ProfilePath)
@@ -183,21 +184,31 @@ function Invoke-SasBluetoothAutoScan([string]$ProfilePath, [string]$EvidenceRoot
         try { $observed = [SasBluetoothPairing]::Observe($id).GetAwaiter().GetResult() }
         catch {
             $Streaks[$id] = 0
-            $results += [pscustomobject]@{Status='OBSERVATION_UNAVAILABLE';Mutated=$false}
+            $results += [pscustomobject]@{DeviceId=$id;Status='OBSERVATION_UNAVAILABLE';Mutated=$false}
             continue
         }
         if (-not (Test-SasBluetoothAutoCandidate $observed $id)) {
             $Streaks[$id] = 0
+            $status = if ($null -eq $observed) {'SAVED_ENDPOINT_NOT_OBSERVED'}
+                elseif ($observed.DeviceId -ne $id) {'OBSERVATION_ID_MISMATCH'}
+                elseif ($observed.Paired -ne $true) {'PAIRING_NOT_OBSERVED'}
+                elseif ($observed.Connected -eq $true) {'CONNECTED_FUNCTION_UNVERIFIED'}
+                elseif ($observed.Present -ne $true) {'ENDPOINT_NOT_PRESENT'}
+                else {'CONNECTION_UNKNOWN'}
+            $results += [pscustomobject]@{DeviceId=$id;Status=$status;Mutated=$false;PhysicalAcceptance='UNKNOWN'}
             continue
         }
         $Streaks[$id] = [int]$Streaks[$id] + 1
-        if ($Streaks[$id] -lt 2) { continue }
+        if ($Streaks[$id] -lt 2) {
+            $results += [pscustomobject]@{DeviceId=$id;Status='NEEDS_SECOND_OBSERVATION';Mutated=$false}
+            continue
+        }
         $now = [datetime]::UtcNow
         $recent = @(Get-SasBluetoothAutoRecentAttempts $EvidenceRoot $id $now)
         $elapsed = if ($recent.Count -gt 0) { ($now - $recent[0]).TotalSeconds } else { [double]::PositiveInfinity }
         $disposition = Get-SasBluetoothAutoDisposition $observed $id ([int]$Streaks[$id]) $recent.Count $elapsed
         if ($disposition -ne 'RECONNECT' -or $recent.Count -ge $MaxAttemptsPerHour) {
-            $results += [pscustomobject]@{Status=$disposition;Mutated=$false}
+            $results += [pscustomobject]@{DeviceId=$id;Status=$disposition;Mutated=$false}
             continue
         }
         # Reserve the retry allowance in the private durable journal BEFORE
@@ -261,6 +272,7 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
             # Coexist with manual restore/watch. Never race a second writer.
             $lock = [IO.File]::Open((Join-Path $profileRoot 'recovery.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
         } catch [IO.IOException] {
+            $streaks.Clear()
             $results = @([pscustomobject]@{Status='OTHER_RECOVERY_ACTIVE';Mutated=$false})
         }
         if ($null -ne $lock) {
@@ -276,7 +288,8 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
                     $results += @(Invoke-SasBluetoothAutoScan $profilePath $evidenceRoot $streaks 2)
                 }
             } catch {
-                $results = @([pscustomobject]@{Status='WATCH_ERROR_REQUIRES_INSPECTION';Mutated=$false})
+                $streaks.Clear()
+                $results = @([pscustomobject]@{Status='WATCH_ERROR_REQUIRES_INSPECTION';MutationState='UNKNOWN'})
                 if ($lastHealth -ne 'WATCH_ERROR_REQUIRES_INSPECTION') {
                     Write-SasBluetoothAutoHealth $evidenceRoot 'WATCH_ERROR_REQUIRES_INSPECTION' $_.Exception.Message
                 }
@@ -297,8 +310,24 @@ function Invoke-SasBluetoothAutoReconnect([string]$Command, [int]$IntervalSecond
             }
             $lastHealth = $health
         }
+        # A completed cycle is not proof of protection or audible playback.
+        # Persist per-endpoint dispositions even when no reconnect was attempted.
+        $cycle = [ordered]@{
+            Schema='sas-bluetooth-auto-cycle/v1';TimestampUtc=[datetime]::UtcNow.ToString('o');
+            Mode=$Command;IntervalSeconds=$IntervalSeconds;Health=$health;
+            Results=@($results | ForEach-Object {
+                $entry = $_
+                $deviceProperty = $entry.PSObject.Properties['DeviceId']
+                [ordered]@{DeviceId=if($null -ne $deviceProperty){$deviceProperty.Value}else{$null};Status=$entry.Status}
+            });PhysicalAcceptance='UNKNOWN'
+        }
+        $cyclePath = Join-Path $evidenceRoot ('cycles-' + [datetime]::UtcNow.ToString('yyyyMMdd') + '.jsonl')
+        $cycle | ConvertTo-Json -Depth 5 -Compress | Add-Content -LiteralPath $cyclePath -Encoding UTF8 -ErrorAction Stop
         $results | ConvertTo-Json -Depth 7 -Compress
-        if ($Command -eq 'auto-once') { break }
+        if ($Command -eq 'auto-once') {
+            if ($health -ne 'MONITORING') { throw ('AUTO_ONCE_INCOMPLETE: ' + $health) }
+            break
+        }
         Start-Sleep -Seconds $IntervalSeconds
     } while ($true)
 }
