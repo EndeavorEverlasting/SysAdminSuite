@@ -110,7 +110,6 @@ A task is complete only when:
 5. one exact next command is given.
 
 Also report skipped checks, remaining gaps or risks, and the proof ceiling reached. A green static validator is not automatically runtime, target, deployment, or operator-acceptance proof.
-
 ## Forbidden behaviors
 - Acknowledgment without mutation when mutation is authorized and required.
 - Plans without execution.
