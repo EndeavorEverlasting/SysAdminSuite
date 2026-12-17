@@ -4,11 +4,13 @@ on:
     paths:
       - 'harness/api/sas_moonwake_gear_consumer.cjs'
       - 'Tests/survey/test_moonwake_gear_consumer.cjs'
+      - 'Tests/survey/test_moonwake_gear_consumer_e2e.cjs'
       - '.github/workflows/moonwake-upstream-gear-consumer.yml'
   pull_request:
     paths:
       - 'harness/api/sas_moonwake_gear_consumer.cjs'
       - 'Tests/survey/test_moonwake_gear_consumer.cjs'
+      - 'Tests/survey/test_moonwake_gear_consumer_e2e.cjs'
       - '.github/workflows/moonwake-upstream-gear-consumer.yml'
   workflow_dispatch:
 jobs:
@@ -22,6 +24,6 @@ jobs:
         with:
           node-version: '22'
       - name: Exact upstream Gear consumer regressions
-        run: node --test Tests/survey/test_moonwake_gear_consumer.cjs
+        run: node --test Tests/survey/test_moonwake_gear_consumer.cjs Tests/survey/test_moonwake_gear_consumer_e2e.cjs
       - name: Read-only launcher smoke
         run: node harness/api/sas_moonwake_gear_consumer.cjs --help
