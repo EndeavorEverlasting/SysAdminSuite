@@ -118,9 +118,18 @@ def test_ci_runs_manifest_routing_and_handoff_contracts() -> None:
     assert "git show --check --oneline --no-renames HEAD" in text
 
 
+def test_ai_layer_validator_counts_physical_lines() -> None:
+    """A trailing newline must not invent a 121st root instruction line."""
+    script = read(ROOT / "tools/validate-ai-layer.ps1")
+    assert '$agentsText.EndsWith("`n")' in script
+    assert "$agentLines -= 1" in script
+    assert len(read(AGENTS).splitlines()) <= 120
+
+
 def main() -> None:
     tests = [
         test_agents_is_compact_router,
+        test_ai_layer_validator_counts_physical_lines,
         test_e2e_procedure_is_owned_by_project_skill,
         test_every_skill_composes_declared_capabilities,
         test_capabilities_are_atomic_and_catalogued,

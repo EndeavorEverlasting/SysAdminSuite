@@ -47,6 +47,12 @@ on:
       - 'Tests/survey/test_agent_governance_doctrine_contracts.py'
       - 'Tests/survey/test_operator_communication_style_contracts.py'
       - 'Tests/survey/test_agent_instruction_factoring_contracts.py'
+      - 'Tests/survey/test_foundry_portable_governance.py'
+      - 'harness/api/foundry_portable_governance.py'
+      - 'harness/api/foundry_stack_convergence.py'
+      - 'Tests/survey/test_foundry_stack_convergence.py'
+      - 'Tests/survey/test_foundry_v2_5_integration_continuation.py'
+      - 'harness/contracts/foundry-portable-governance.v1.json'
       - 'Tests/survey/test_agent_capability_manifest_contracts.py'
       - 'Tests/survey/test_agent_routing_manifest_contracts.py'
       - 'Tests/survey/test_autologon_agent_harness_contracts.py'
@@ -102,6 +108,12 @@ on:
       - 'Tests/survey/test_agent_governance_doctrine_contracts.py'
       - 'Tests/survey/test_operator_communication_style_contracts.py'
       - 'Tests/survey/test_agent_instruction_factoring_contracts.py'
+      - 'Tests/survey/test_foundry_portable_governance.py'
+      - 'harness/api/foundry_portable_governance.py'
+      - 'harness/api/foundry_stack_convergence.py'
+      - 'Tests/survey/test_foundry_stack_convergence.py'
+      - 'Tests/survey/test_foundry_v2_5_integration_continuation.py'
+      - 'harness/contracts/foundry-portable-governance.v1.json'
       - 'Tests/survey/test_agent_capability_manifest_contracts.py'
       - 'Tests/survey/test_agent_routing_manifest_contracts.py'
       - 'Tests/survey/test_autologon_agent_harness_contracts.py'
@@ -157,6 +169,12 @@ jobs:
           python3 Tests/survey/test_developer_workstation_agent_harness_contracts.py
           python3 Tests/survey/test_e2e_default_posture_contracts.py
           python3 Tests/survey/test_field_guide_cmd_first_contracts.py
+      - name: Foundry governance on Linux — behavioral canaries
+        run: python -m unittest discover -s Tests/survey -p test_foundry_portable_governance.py -v
+      - name: Foundry v2.5 stack integration on Linux
+        run: |
+          python -m unittest discover -s Tests/survey -p test_foundry_stack_convergence.py -v
+          python -m unittest discover -s Tests/survey -p test_foundry_v2_5_integration_continuation.py -v
       - name: Parse harness workflow spec
         run: >-
           python -c "import pathlib,yaml; p=pathlib.Path('harness/workflows/agent-sprint-capsule.yaml'); d=yaml.safe_load(p.read_text()); assert d['mode']=='local_transform' and d['network_activity'] is False and d['target_mutation'] is False; print('PASS: agent sprint capsule workflow')"
@@ -190,6 +208,14 @@ jobs:
       - name: Bluetooth field and sealed release Windows validation
         shell: pwsh
         run: python -m unittest discover -s Tests/survey -p test_bluetooth_incident_route.py -v
+      - name: Foundry governance on Windows — behavioral canaries
+        shell: pwsh
+        run: python -m unittest discover -s Tests/survey -p test_foundry_portable_governance.py -v
+      - name: Foundry v2.5 stack integration on Windows
+        shell: pwsh
+        run: |
+          python -m unittest discover -s Tests/survey -p test_foundry_stack_convergence.py -v
+          python -m unittest discover -s Tests/survey -p test_foundry_v2_5_integration_continuation.py -v
       - name: AI layer validator
         shell: pwsh
         run: pwsh -NoProfile -ExecutionPolicy Bypass -File .\tools\validate-ai-layer.ps1

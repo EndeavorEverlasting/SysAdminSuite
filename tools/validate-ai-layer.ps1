@@ -168,6 +168,11 @@ if ($manifest) {
     $agentsText = if (Test-Path -LiteralPath 'AGENTS.md') { Get-Content -LiteralPath 'AGENTS.md' -Raw } else { '' }
     $claudeText = if (Test-Path -LiteralPath 'CLAUDE.md') { Get-Content -LiteralPath 'CLAUDE.md' -Raw } else { '' }
     $agentLines = @($agentsText -split "`r?`n").Count
+    # A terminal newline is a separator, not an additional physical line.
+    # Keep this consistent with Python splitlines() and the 120-line rule.
+    if ($agentsText.EndsWith("`n") -and $agentLines -gt 0) {
+        $agentLines -= 1
+    }
     if ($agentLines -le 120) { Add-Pass "AGENTS.md stays within compact line budget: $agentLines/120" }
     else { Add-Fail "AGENTS.md exceeds compact line budget: $agentLines/120" }
 

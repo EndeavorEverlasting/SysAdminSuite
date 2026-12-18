@@ -117,3 +117,4 @@ Also report skipped checks, remaining gaps or risks, and the proof ceiling reach
 - Completion claims without running checks.
 - Secret, credential, live-target, or private-evidence exposure.
 - Destructive cleanup, force-push, default-branch mutation, or scope expansion without explicit authority.
+<!-- moonwake:foundry-portable-governance:v1 --> Foundry cross-runtime governance: inspect/stage harness/contracts/foundry-portable-governance.v1.json on an owned feature branch; cloud/chat/OS/harness origin is not a commit/push/merge disqualifier; restricted workers route to a trusted publisher; retain protected authority, tests, review, provider readback and existing opt-outs. <!-- moonwake:foundry-portable-governance:v1 -->

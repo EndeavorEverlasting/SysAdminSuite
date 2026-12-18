@@ -1,0 +1,39 @@
+{
+  "application": {
+    "preserve_prior_agent_instructions": true,
+    "provider_activation_requires_approved_merge": true,
+    "read_or_stage_each_engagement": true,
+    "stage_only_in_owned_nondefault_branch": true,
+    "target": "harness/contracts/foundry-portable-governance.v1.json",
+    "unavailable_credentials_route_not_runtime_disqualification": true
+  },
+  "authority": {
+    "broker_child_routes_to_trusted_publisher": true,
+    "exact_head_isolated_tests_required": true,
+    "independent_review_and_actual_provider_rules_preserved": true,
+    "merge_requires_authenticated_main_readback": true,
+    "never_infer_success_from_plan_or_agent_assertion": true,
+    "never_modify_provider_branch_protection_implicitly": true,
+    "protected_changes_require_task_specific_grant": true,
+    "publisher_must_be_provider_authenticated": true,
+    "repository_owned_task_scope_required": true
+  },
+  "eligibility": {
+    "actions": [
+      "COMMIT",
+      "PUSH",
+      "MERGE_MAIN"
+    ],
+    "all_os_and_unknown_future_runtimes_in_scope": true,
+    "chat_interface_independent": true,
+    "environment_independent": true,
+    "harness_independent": true,
+    "platform_independent": true,
+    "runtime_identity_is_provenance_not_authority": true
+  },
+  "invocation": "EVERY_EXECUTION_MODE_FOUNDRY_ENGAGEMENT",
+  "owner": "repository-owner",
+  "schema": "moonwake.foundry-portable-governance/v1",
+  "source_freshness": "INSPECT_TARGET_REPOSITORY_EVERY_TIME",
+  "source_issue": "https://github.com/EndeavorEverlasting/Moonwake/issues/1242"
+}
